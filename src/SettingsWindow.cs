@@ -701,12 +701,11 @@ namespace TaskbarSnow
             int contentW = w - pad * 2;
             int y = S(12);
 
-            // Top raw header bar
+            // Top header bar
             NativeMethods.RECT rcHdr = MakeRect(pad, y, contentW, S(26));
             FillBox(dc, rcHdr, ColPanel);
             FrameBox(dc, rcHdr, ColBorder);
-            DrawTextStr(dc, _hFontTitle, tr.HeaderTitle, MakeRect(rcHdr.Left + S(8), rcHdr.Top, contentW - S(70), rcHdr.Height), ColTextMain, NativeMethods.DT_LEFT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
-            DrawTextStr(dc, _hFontMono, "RAW UI", MakeRect(rcHdr.Right - S(62), rcHdr.Top, S(54), rcHdr.Height), ColTextDim, NativeMethods.DT_RIGHT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
+            DrawTextStr(dc, _hFontTitle, tr.HeaderTitle, MakeRect(rcHdr.Left + S(8), rcHdr.Top, contentW - S(16), rcHdr.Height), ColTextMain, NativeMethods.DT_LEFT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
             y += S(36);
 
             // 00. Language Selector (6x2 sharp ISO button grid)
