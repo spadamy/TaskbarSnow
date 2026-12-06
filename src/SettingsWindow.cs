@@ -43,6 +43,7 @@ namespace TaskbarSnow
         private readonly Func<bool> _getPausedState;
 
         private IntPtr _hwnd;
+        private IntPtr _hWindowIcon;
         private IntPtr _hFontTitle;
         private IntPtr _hFontLabel;
         private IntPtr _hFontBody;
@@ -164,8 +165,10 @@ namespace TaskbarSnow
                 wc.hInstance = _hInstance;
                 wc.hCursor = _hCursorArrow;
                 wc.lpszClassName = WindowClassName;
-                wc.hIcon = AppIcon.CreateSnowflakeIcon();
-                wc.hIconSm = wc.hIcon;
+                if (_hWindowIcon == IntPtr.Zero)
+                    _hWindowIcon = AppIcon.CreateSnowflakeIcon();
+                wc.hIcon = _hWindowIcon;
+                wc.hIconSm = _hWindowIcon;
                 NativeMethods.RegisterClassExW(ref wc);
                 _classRegistered = true;
             }
@@ -984,6 +987,11 @@ namespace TaskbarSnow
                 _hwnd = IntPtr.Zero;
             }
             DeleteFonts();
+            if (_hWindowIcon != IntPtr.Zero)
+            {
+                NativeMethods.DestroyIcon(_hWindowIcon);
+                _hWindowIcon = IntPtr.Zero;
+            }
         }
     }
 }

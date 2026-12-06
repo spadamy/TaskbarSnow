@@ -63,6 +63,11 @@ namespace TaskbarSnow
                 if (!File.Exists(path))
                     return cfg;
 
+                // Guard against corrupted or unexpectedly huge config files
+                FileInfo fi = new FileInfo(path);
+                if (fi.Length > 65536)
+                    return cfg;
+
                 string[] lines = File.ReadAllLines(path);
                 for (int i = 0; i < lines.Length; i++)
                 {
@@ -214,7 +219,11 @@ namespace TaskbarSnow
                             if (cmdArgs != null && cmdArgs.Length > 0)
                                 exePath = Path.GetFullPath(cmdArgs[0]);
                         }
-                        if (!string.IsNullOrEmpty(exePath))
+                        if (!string.IsNullOrEmpty(exePath) &&
+                            exePath.IndexOf('"') < 0 &&
+                            exePath.IndexOf('\r') < 0 &&
+                            exePath.IndexOf('\n') < 0 &&
+                            File.Exists(exePath))
                             key.SetValue(AppName, "\"" + exePath + "\"");
                     }
                     else

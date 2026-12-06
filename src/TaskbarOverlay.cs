@@ -328,6 +328,8 @@ namespace TaskbarSnow
         private void RecreateDibBuffer(int width, int height)
         {
             ReleaseGdiResources();
+            if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
+                return;
 
             IntPtr screenDc = NativeMethods.GetDC(IntPtr.Zero);
             try

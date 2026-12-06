@@ -26,10 +26,10 @@ namespace TaskbarSnow
 
         private struct DirtyRect
         {
-            public short X0;
-            public short Y0;
-            public short X1;
-            public short Y1;
+            public int X0;
+            public int Y0;
+            public int X1;
+            public int Y1;
         }
 
         private const int MaxFlakesCapacity = 720;
@@ -98,7 +98,7 @@ namespace TaskbarSnow
 
         public void Resize(int width, int height, int referenceTaskbarHeight)
         {
-            if (width <= 0 || height <= 0)
+            if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
                 return;
 
             bool firstInit = (_width == 0 || _height == 0);
@@ -594,10 +594,10 @@ namespace TaskbarSnow
             if (y1 >= _height) y1 = _height - 1;
             if (x0 > x1 || y0 > y1) return;
 
-            _prevRects[_prevRectCount].X0 = (short)x0;
-            _prevRects[_prevRectCount].Y0 = (short)y0;
-            _prevRects[_prevRectCount].X1 = (short)x1;
-            _prevRects[_prevRectCount].Y1 = (short)y1;
+            _prevRects[_prevRectCount].X0 = x0;
+            _prevRects[_prevRectCount].Y0 = y0;
+            _prevRects[_prevRectCount].X1 = x1;
+            _prevRects[_prevRectCount].Y1 = y1;
             _prevRectCount++;
         }
 
