@@ -64,7 +64,6 @@ namespace TaskbarSnow
             _frostLevel = config.FrostLevel;
             _engine = new SnowEngine(seed);
             _engine.Configure(config);
-            _lights.Configure(config);
             _lights = new LightsEngine(seed);
             _lights.Configure(config);
 
