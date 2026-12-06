@@ -39,6 +39,7 @@ $sources = @(
     'src\Localization.cs',
     'src\Config.cs',
     'src\SnowEngine.cs',
+    'src\FrostRenderer.cs',
     'src\TaskbarOverlay.cs',
     'src\SettingsWindow.cs',
     'src\TrayManager.cs',

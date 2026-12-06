@@ -12,7 +12,7 @@ namespace TaskbarSnow
     {
         private const string WindowClassName = "TaskbarSnow_RawSettingsWnd";
         private const int BaseClientWidth = 468;
-        private const int BaseClientHeight = 656;
+        private const int BaseClientHeight = 706;
 
         // Raw monochrome palette (COLORREF = 0x00BBGGRR)
         private const uint ColBg = 0x00121212;
@@ -32,7 +32,8 @@ namespace TaskbarSnow
         private const int DragNone = 0;
         private const int DragDrift = 1;
         private const int DragFallHeight = 2;
-        private const int DragFps = 3;
+        private const int DragFrost = 3;
+        private const int DragFps = 4;
 
         private readonly IntPtr _hInstance;
         private readonly AppConfig _config;
@@ -67,10 +68,11 @@ namespace TaskbarSnow
             public NativeMethods.RECT Rect;
         }
 
-        private readonly ControlRect[] _hitRects = new ControlRect[48];
+        private readonly ControlRect[] _hitRects = new ControlRect[56];
         private int _hitCount;
         private NativeMethods.RECT _rcDriftSlider;
         private NativeMethods.RECT _rcFallHeightSlider;
+        private NativeMethods.RECT _rcFrostSlider;
         private NativeMethods.RECT _rcFpsSlider;
 
         // Control IDs
@@ -91,6 +93,9 @@ namespace TaskbarSnow
         private const int IdFallHeightSlider = 31;
         private const int IdFallDec = 35;
         private const int IdFallInc = 36;
+        private const int IdFrostSlider = 39;
+        private const int IdFrostDec = 45;
+        private const int IdFrostInc = 46;
         private const int IdFpsSlider = 32;
         private const int IdFpsDec = 37;
         private const int IdFpsInc = 38;
@@ -397,6 +402,11 @@ namespace TaskbarSnow
                 ApplyFallHeightSliderFromX(x);
                 return;
             }
+            if (_dragSlider == DragFrost)
+            {
+                ApplyFrostSliderFromX(x);
+                return;
+            }
             if (_dragSlider == DragFps)
             {
                 ApplyFpsSliderFromX(x);
@@ -493,6 +503,18 @@ namespace TaskbarSnow
                     NudgeFallHeight(1);
                     break;
 
+                case IdFrostSlider:
+                    _dragSlider = DragFrost;
+                    NativeMethods.SetCapture(_hwnd);
+                    ApplyFrostSliderFromX(x);
+                    break;
+                case IdFrostDec:
+                    NudgeFrost(-1);
+                    break;
+                case IdFrostInc:
+                    NudgeFrost(1);
+                    break;
+
                 case IdFpsSlider:
                     _dragSlider = DragFps;
                     NativeMethods.SetCapture(_hwnd);
@@ -548,6 +570,8 @@ namespace TaskbarSnow
                 NudgeDrift(step);
             else if (_hoverId == IdFallHeightSlider || _hoverId == IdFallDec || _hoverId == IdFallInc)
                 NudgeFallHeight(step);
+            else if (_hoverId == IdFrostSlider || _hoverId == IdFrostDec || _hoverId == IdFrostInc)
+                NudgeFrost(step);
             else if (_hoverId == IdFpsSlider || _hoverId == IdFpsDec || _hoverId == IdFpsInc)
                 NudgeFps(step);
         }
@@ -572,6 +596,18 @@ namespace TaskbarSnow
             if (val != _config.FallHeightPercent)
             {
                 _config.FallHeightPercent = val;
+                NotifyChanged();
+            }
+        }
+
+        private void NudgeFrost(int delta)
+        {
+            int val = _config.FrostLevel + delta;
+            if (val < 0) val = 0;
+            else if (val > 100) val = 100;
+            if (val != _config.FrostLevel)
+            {
+                _config.FrostLevel = val;
                 NotifyChanged();
             }
         }
@@ -612,6 +648,20 @@ namespace TaskbarSnow
             if (val != _config.FallHeightPercent)
             {
                 _config.FallHeightPercent = val;
+                NotifyChanged();
+            }
+        }
+
+        private void ApplyFrostSliderFromX(int x)
+        {
+            int w = Math.Max(1, _rcFrostSlider.Width);
+            float t = (x - _rcFrostSlider.Left) / (float)w;
+            if (t < 0f) t = 0f;
+            else if (t > 1f) t = 1f;
+            int val = (int)Math.Round(t * 100.0f); // exact 1% precision (0..100%)
+            if (val != _config.FrostLevel)
+            {
+                _config.FrostLevel = val;
                 NotifyChanged();
             }
         }
@@ -767,7 +817,16 @@ namespace TaskbarSnow
             _rcFallHeightSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdFallDec, IdFallHeightSlider, IdFallInc, _config.FallHeightPercent / 100.0f);
             y += S(34);
 
-            // 06. Smoothness / FPS Slider (10..120 FPS, 1 FPS precision + [-]/[+] buttons)
+            // 06. Taskbar Frost Effect Slider (0..100%, 1% precision + [-]/[+] buttons)
+            string frostTag = _config.FrostLevel == 0
+                ? ("0% [" + tr.OffTag + "]")
+                : (_config.FrostLevel + "%");
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecFrost, frostTag);
+            y += S(18);
+            _rcFrostSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdFrostDec, IdFrostSlider, IdFrostInc, _config.FrostLevel / 100.0f);
+            y += S(34);
+
+            // 07. Smoothness / FPS Slider (10..120 FPS, 1 FPS precision + [-]/[+] buttons)
             string fpsMode = _config.TargetFps <= 20 ? tr.FpsEco : (_config.TargetFps <= 35 ? tr.FpsBalanced : tr.FpsSmooth);
             DrawSectionLabel(dc, pad, y, contentW, tr.SecFps, _config.TargetFps + " FPS [" + fpsMode + "]");
             y += S(18);
@@ -888,6 +947,7 @@ namespace TaskbarSnow
             bool hover = (_hoverId == id) ||
                 (_dragSlider == DragDrift && id == IdDriftSlider) ||
                 (_dragSlider == DragFallHeight && id == IdFallHeightSlider) ||
+                (_dragSlider == DragFrost && id == IdFrostSlider) ||
                 (_dragSlider == DragFps && id == IdFpsSlider);
 
             FillBox(dc, r, ColTrackBg);

@@ -2,6 +2,14 @@
 
 All notable changes to **TaskbarSnow** are documented in this file.
 
+## [1.4.0] - 2026-12-06
+
+### Added
+- **Taskbar Frost / Freeze Effect (`06 / Zamrożenie paska`)** (`0% – 100%`, 1% precision + `[-]`/`[+]` buttons) — procedural frozen-glass ice haze, fine crystalline frost grain, and branching frost dendrites creeping organically from the taskbar's corners and edges.
+- Dedicated static click-through layered frost window (`FrostRenderer.cs`) rendered **once** on resize or slider change — **0.00 ms CPU per animation frame**, works in both **In Taskbar** and **On Taskbar** modes!
+- 1-unit precision (`1%` / `1 FPS`), sharp `[-]`/`[+]` step buttons, mouse wheel nudging, and expanded `10 – 120 FPS` range across all sliders.
+- Security hardening: `DefaultDllImportSearchPaths(DllImportSearchPath.System32)` DLL-hijacking protection, least-privilege GitHub Actions workflow, DIB bounds caps, config size limits, and `SECURITY.md`.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added
