@@ -64,7 +64,9 @@ namespace TaskbarSnow
             _frostLevel = config.FrostLevel;
             _engine = new SnowEngine(seed);
             _engine.Configure(config);
+            _lights.Configure(config);
             _lights = new LightsEngine(seed);
+            _lights.Configure(config);
 
             _overlayHwnd = CreateLayeredClickThroughWindow("TaskbarSnowOverlay");
             SyncBoundsAndBuffer(true);
@@ -100,6 +102,7 @@ namespace TaskbarSnow
             _fallHeightPercent = config.FallHeightPercent;
             _frostLevel = config.FrostLevel;
             _engine.Configure(config);
+            _lights.Configure(config);
 
             if (geometryChanged)
                 SyncBoundsAndBuffer(true);

@@ -3,9 +3,10 @@ using System;
 namespace TaskbarSnow
 {
     /// <summary>
-    /// Zero-allocation-per-frame festive Christmas lights garland renderer for the Windows taskbar.
-    /// Draws a gently draped dark-pine cord with hanging glowing glass bulbs, gentle breathing
-    /// animation, occasional bright star-flash sparkles, and subtle cursor-brush shimmer.
+    /// Zero-allocation-per-frame festive Christmas lights garland renderer with
+    /// physically-inspired wide atmospheric light cast, luminous inner corona,
+    /// incandescent filament core, optical star-flares, 4 palettes, and 4 animations.
+    /// Uses a precomputed squared-distance LUT (zero Math.Sqrt per glow pixel) for ultra-low CPU.
     /// </summary>
     internal sealed class LightsEngine
     {
@@ -19,19 +20,51 @@ namespace TaskbarSnow
             public float Phase;
             public float BreathSpeed;
             public float Flash;         // 0..1 bright sparkle surge
-            public float FlashCooldown; // seconds until next random flash eligible
+            public float FlashCooldown;
         }
 
-        private const int MaxBulbs = 256;
+        private const int MaxBulbs = 280;
+        private const int LutSize = 256;
 
-        // Classic warm festive bulb palette
-        private static readonly byte[,] Palette = new byte[,]
+        // Precomputed light falloff LUT indexed by normalized d^2 in [0..1]
+        private static readonly float[] WideLightLut = BuildWideLightLut();
+        private static readonly float[] HotCoreLut = BuildHotCoreLut();
+
+        // 4 curated luminous palettes (5 colors each, RGB)
+        private static readonly byte[, ,] Palettes = new byte[4, 5, 3]
         {
-            { 255,  62,  76 }, // Warm Ruby Red
-            { 255, 194,  58 }, // Warm Golden Amber
-            {  52, 232, 128 }, // Festive Emerald Green
-            {  72, 174, 255 }, // Winter Ice Blue
-            { 255,  96, 206 }  // Cozy Berry Pink
+            // 0: Classic festive warm multi-color
+            {
+                { 255,  54,  68 }, // Ruby Red
+                { 255, 188,  46 }, // Golden Amber
+                {  42, 236, 118 }, // Emerald Green
+                {  56, 168, 255 }, // Ice Blue
+                { 255,  78, 198 }  // Berry Pink
+            },
+            // 1: Warm White fairy lights (cozy incandescent gold)
+            {
+                { 255, 226, 154 },
+                { 255, 206, 114 },
+                { 255, 240, 194 },
+                { 255, 196,  92 },
+                { 255, 232, 168 }
+            },
+            // 2: Icy Arctic winter palette
+            {
+                {  88, 212, 255 }, // Glacier Cyan
+                { 225, 246, 255 }, // Frost White
+                {  74, 146, 255 }, // Deep Arctic Blue
+                { 148, 244, 255 }, // Ice Mint
+                { 168, 152, 255 }  // Aurora Violet
+            },
+            // 3: Vivid Neon palette
+            {
+                {   0, 242, 255 }, // Electric Cyan
+                { 255,  32, 188 }, // Hot Magenta
+                { 126, 255,  56 }, // Neon Lime
+                { 255, 168,   0 }, // Electric Amber
+                { 168,  72, 255 }  // Ultraviolet
+            }
         };
 
         private readonly Bulb[] _bulbs = new Bulb[MaxBulbs];
@@ -43,13 +76,67 @@ namespace TaskbarSnow
         private int _refTaskbarHeight = 48;
         private float[] _wireY = new float[0];
 
+        private LightsPalette _palette = LightsPalette.Classic;
+        private LightsAnimation _animation = LightsAnimation.Twinkle;
+        private int _density = 50; // 10..100
+        private int _glow = 75;    // 10..100
+        private int _speed = 45;   // 10..100
+
         private readonly Random _rng;
         private float _elapsed;
-        private float _nextGlobalFlashTimer = 0.6f;
+        private float _nextGlobalFlashTimer = 0.55f;
 
         public LightsEngine(int seed)
         {
             _rng = new Random(seed ^ 0x2C1B3C6D);
+        }
+
+        private static float[] BuildWideLightLut()
+        {
+            float[] lut = new float[LutSize];
+            for (int i = 0; i < LutSize; i++)
+            {
+                float d2 = i / (float)(LutSize - 1); // normalized r^2 [0..1]
+                // Smooth inverse-square + Gaussian atmospheric spill tapering cleanly to 0 at boundary
+                float invSq = 1.0f / (1.0f + 9.5f * d2);
+                float window = (1.0f - d2);
+                window *= window;
+                lut[i] = invSq * window;
+            }
+            lut[LutSize - 1] = 0f;
+            return lut;
+        }
+
+        private static float[] BuildHotCoreLut()
+        {
+            float[] lut = new float[LutSize];
+            for (int i = 0; i < LutSize; i++)
+            {
+                float d2 = i / (float)(LutSize - 1);
+                lut[i] = (float)Math.Exp(-24.0 * d2) * (1.0f - d2);
+            }
+            lut[LutSize - 1] = 0f;
+            return lut;
+        }
+
+        public void Configure(AppConfig config)
+        {
+            bool paletteChanged = (_palette != config.LightsPalette);
+            bool densityChanged = (_density != config.LightsDensity);
+
+            _palette = config.LightsPalette;
+            _animation = config.LightsAnimation;
+            _density = config.LightsDensity;
+            _glow = config.LightsGlow;
+            _speed = config.LightsSpeed;
+
+            if (_width > 0 && _height > 0)
+            {
+                if (densityChanged)
+                    RebuildBulbs();
+                else if (paletteChanged)
+                    ApplyPaletteColors();
+            }
         }
 
         public void Resize(int width, int height, int lightsTopY, int referenceTaskbarHeight)
@@ -63,44 +150,72 @@ namespace TaskbarSnow
             _refTaskbarHeight = Math.Max(24, referenceTaskbarHeight);
 
             float dpi = Clamp(_refTaskbarHeight / 48.0f, 0.75f, 2.2f);
-            float swagSpan = 128.0f * dpi; // horizontal width of each gentle catenary swag arc
+            float swagSpan = 128.0f * dpi;
             float swagSag = Math.Min(_refTaskbarHeight * 0.24f, 11.5f * dpi);
 
             _wireY = new float[width];
             for (int x = 0; x < width; x++)
             {
-                // Smooth repeating catenary-like arcs draped along top edge of taskbar
-                float local = (x % swagSpan) / swagSpan; // 0..1
-                float sag = 4.0f * local * (1.0f - local); // parabola: 0 at pins, 1 at arc midpoint
+                float local = (x % swagSpan) / swagSpan;
+                float sag = 4.0f * local * (1.0f - local);
                 _wireY[x] = _topY + 1.2f * dpi + sag * swagSag;
             }
 
-            // Place bulbs evenly along the cord
-            float spacing = 34.0f * dpi;
-            int count = (int)(width / spacing);
+            RebuildBulbs();
+        }
+
+        private void RebuildBulbs()
+        {
+            if (_width <= 4 || _wireY.Length != _width)
+                return;
+
+            float dpi = Clamp(_refTaskbarHeight / 48.0f, 0.75f, 2.2f);
+            // Density 10% -> wide ~76px spacing; 50% -> ~36px spacing; 100% -> lush ~18px spacing
+            float t = Clamp((_density - 10f) / 90f, 0f, 1f);
+            float spacing = (76.0f - t * 58.0f) * dpi;
+
+            int count = (int)Math.Round(_width / spacing);
             if (count < 4) count = 4;
             if (count > MaxBulbs) count = MaxBulbs;
             _bulbCount = count;
 
-            float stepX = width / (float)count;
+            float stepX = _width / (float)count;
+            int pIdx = (int)_palette;
+            if (pIdx < 0 || pIdx > 3) pIdx = 0;
+
             for (int i = 0; i < count; i++)
             {
                 float bx = (i + 0.5f) * stepX;
                 int ix = (int)bx;
                 if (ix < 0) ix = 0;
-                else if (ix >= width) ix = width - 1;
+                else if (ix >= _width) ix = _width - 1;
 
                 int cIdx = i % 5;
                 Bulb b = new Bulb();
                 b.X = bx;
-                b.Y = _wireY[ix] + 3.2f * dpi;
-                b.R = Palette[cIdx, 0];
-                b.G = Palette[cIdx, 1];
-                b.B = Palette[cIdx, 2];
+                b.Y = _wireY[ix] + 3.4f * dpi;
+                b.R = Palettes[pIdx, cIdx, 0];
+                b.G = Palettes[pIdx, cIdx, 1];
+                b.B = Palettes[pIdx, cIdx, 2];
                 b.Phase = (float)(_rng.NextDouble() * Math.PI * 2.0);
                 b.BreathSpeed = 1.15f + (float)_rng.NextDouble() * 0.95f;
                 b.Flash = 0f;
-                b.FlashCooldown = (float)(_rng.NextDouble() * 2.0);
+                b.FlashCooldown = (float)(_rng.NextDouble() * 1.5);
+                _bulbs[i] = b;
+            }
+        }
+
+        private void ApplyPaletteColors()
+        {
+            int pIdx = (int)_palette;
+            if (pIdx < 0 || pIdx > 3) pIdx = 0;
+            for (int i = 0; i < _bulbCount; i++)
+            {
+                int cIdx = i % 5;
+                Bulb b = _bulbs[i];
+                b.R = Palettes[pIdx, cIdx, 0];
+                b.G = Palettes[pIdx, cIdx, 1];
+                b.B = Palettes[pIdx, cIdx, 2];
                 _bulbs[i] = b;
             }
         }
@@ -113,10 +228,12 @@ namespace TaskbarSnow
             if (dt > 0.1f) dt = 0.1f;
             if (dt < 0.001f) dt = 0.001f;
 
-            _elapsed += dt;
+            // Speed factor from LightsSpeed slider (10..100 -> 0.35x .. 2.35x)
+            float speedMul = 0.35f + (_speed / 100.0f) * 2.0f;
+            _elapsed += dt * speedMul;
 
-            // Periodically pick a random bulb to sparkle/flash noticeably brighter!
-            _nextGlobalFlashTimer -= dt;
+            // Periodic random bright sparkle surge (frequent in Twinkle, gentle/rare in Steady & others)
+            _nextGlobalFlashTimer -= dt * speedMul;
             if (_nextGlobalFlashTimer <= 0f)
             {
                 int idx = _rng.Next(_bulbCount);
@@ -126,36 +243,39 @@ namespace TaskbarSnow
                     pick.Flash = 1.0f;
                     _bulbs[idx] = pick;
                 }
-                // Next bright sparkle in 0.45..1.55 seconds (cozy, never manic)
-                _nextGlobalFlashTimer = 0.45f + (float)_rng.NextDouble() * 1.10f;
+
+                if (_animation == LightsAnimation.Twinkle)
+                    _nextGlobalFlashTimer = 0.35f + (float)_rng.NextDouble() * 0.95f;
+                else if (_animation == LightsAnimation.Steady)
+                    _nextGlobalFlashTimer = 1.40f + (float)_rng.NextDouble() * 2.20f;
+                else
+                    _nextGlobalFlashTimer = 0.75f + (float)_rng.NextDouble() * 1.50f;
             }
 
-            float hoverRadius = Math.Max(22f, _refTaskbarHeight * 0.55f);
+            float hoverRadius = Math.Max(24f, _refTaskbarHeight * 0.60f);
             float hoverRadiusSq = hoverRadius * hoverRadius;
 
             for (int i = 0; i < _bulbCount; i++)
             {
                 Bulb b = _bulbs[i];
 
-                // Smooth exponential decay of bright sparkle flash
                 if (b.Flash > 0f)
                 {
-                    b.Flash -= dt * 1.45f;
+                    b.Flash -= dt * (1.25f * Math.Max(0.6f, speedMul * 0.85f));
                     if (b.Flash < 0f) b.Flash = 0f;
                 }
 
                 if (b.FlashCooldown > 0f)
                     b.FlashCooldown -= dt;
 
-                // Subtle festive sparkle when cursor brushes near a bulb
                 if (mouseBreeze && cursorInside && b.FlashCooldown <= 0f)
                 {
                     float dx = b.X - cursorX;
                     float dy = b.Y - cursorY;
                     if (dx * dx + dy * dy < hoverRadiusSq)
                     {
-                        b.Flash = 0.95f;
-                        b.FlashCooldown = 0.85f;
+                        b.Flash = 1.0f;
+                        b.FlashCooldown = 0.75f;
                     }
                 }
 
@@ -163,9 +283,42 @@ namespace TaskbarSnow
             }
         }
 
+        private float ComputeBulbIntensity(int i, Bulb b)
+        {
+            switch (_animation)
+            {
+                case LightsAnimation.Wave:
+                    {
+                        // Smooth glowing wave sweeping cleanly across the taskbar
+                        float wave = 0.5f + 0.5f * (float)Math.Sin(_elapsed * 2.6f - i * 0.48f);
+                        wave = wave * wave;
+                        return 0.32f + 0.82f * wave;
+                    }
+                case LightsAnimation.Alternate:
+                    {
+                        // Classic warm alternating even/odd holiday pulse
+                        float s = (float)Math.Sin(_elapsed * 2.4f);
+                        float group = ((i & 1) == 0) ? s : -s;
+                        float norm = 0.5f + 0.5f * group;
+                        norm = norm * norm * (3f - 2f * norm);
+                        return 0.22f + 0.92f * norm;
+                    }
+                case LightsAnimation.Steady:
+                    {
+                        // Rich steady warm glow with subtle organic filament shimmer
+                        return 0.86f + 0.08f * (float)Math.Sin(_elapsed * 1.3f + b.Phase);
+                    }
+                default: // Twinkle
+                    {
+                        return 0.58f + 0.30f * (float)Math.Sin(_elapsed * b.BreathSpeed + b.Phase);
+                    }
+            }
+        }
+
         /// <summary>
-        /// Renders the draped wire, sockets, bulbs, warm halos, and star-flash sparkles
-        /// directly onto the premultiplied ARGB32 buffer. Zero heap allocations.
+        /// Renders the draped cord, realistic wide atmospheric light cast onto the taskbar,
+        /// luminous inner bloom, glowing glass bulbs, and bright optical star-flares.
+        /// Zero heap allocations.
         /// </summary>
         public unsafe void Render(IntPtr dibBitsPtr, int width, int height)
         {
@@ -174,6 +327,7 @@ namespace TaskbarSnow
 
             uint* pixels = (uint*)dibBitsPtr;
             float dpi = Clamp(_refTaskbarHeight / 48.0f, 0.75f, 2.2f);
+            float glowFactor = 0.25f + (_glow / 100.0f) * 1.15f; // 0.36 .. 1.40
 
             // 1. Render anti-aliased draped pine-green wire cord
             for (int x = 0; x < width; x++)
@@ -182,71 +336,94 @@ namespace TaskbarSnow
                 int y0 = (int)Math.Floor(wy);
                 float frac = wy - y0;
 
-                // Subtle 1px outer highlight/shadow contrast so cord is visible on both dark & light taskbars
-                PlotOver(pixels, width, height, x, y0 - 1, 74, 96, 82, (int)(70f * (1f - frac)));
-                PlotOver(pixels, width, height, x, y0, 26, 40, 32, (int)(225f * (1f - frac * 0.45f)));
-                PlotOver(pixels, width, height, x, y0 + 1, 26, 40, 32, (int)(210f * (0.45f + frac * 0.55f)));
+                PlotOver(pixels, width, height, x, y0 - 1, 68, 88, 74, (int)(65f * (1f - frac)));
+                PlotOver(pixels, width, height, x, y0, 22, 34, 28, (int)(225f * (1f - frac * 0.45f)));
+                PlotOver(pixels, width, height, x, y0 + 1, 22, 34, 28, (int)(210f * (0.45f + frac * 0.55f)));
             }
 
-            // 2. Render each bulb: soft warm radial bloom -> metallic socket -> glass bulb -> bright star-flash
+            // 2. Render wide atmospheric light pools + hot luminous corona (realistic emitted light cast!)
             for (int i = 0; i < _bulbCount; i++)
             {
                 Bulb b = _bulbs[i];
+                float baseInt = ComputeBulbIntensity(i, b);
+                float flashCurve = b.Flash * b.Flash;
+                float intensity = baseInt + flashCurve * 0.95f;
 
-                // Gentle breathing glow + occasional bright sparkle surge
-                float breath = 0.62f + 0.24f * (float)Math.Sin(_elapsed * b.BreathSpeed + b.Phase);
-                float flashCurve = b.Flash * b.Flash; // crisp punchy peak, smooth fade
-                float intensity = breath + flashCurve * 0.85f;
+                // Wide physical light cast radius (up to ~42px on 100% glow / during flash!)
+                float castR = (15.0f + (_glow * 0.22f) + flashCurve * 13.0f) * dpi;
+                float castRSq = castR * castR;
+                float invCastRSq = 1.0f / Math.Max(1f, castRSq);
 
-                // Outer soft colored glow halo (expands gracefully when flashing!)
-                float glowR = (7.5f + flashCurve * 6.5f) * dpi;
-                int minX = Math.Max(0, (int)Math.Floor(b.X - glowR));
-                int maxX = Math.Min(width - 1, (int)Math.Ceiling(b.X + glowR));
-                int minY = Math.Max(0, (int)Math.Floor(b.Y - glowR));
-                int maxY = Math.Min(height - 1, (int)Math.Ceiling(b.Y + glowR));
+                // Slightly bias light center downward by +2.5px so light pools warmly onto the taskbar surface
+                float lightCx = b.X;
+                float lightCy = b.Y + 2.5f * dpi;
 
-                float invGlowR = 1.0f / Math.Max(1f, glowR);
-                float glowStrength = (0.36f + flashCurve * 0.44f);
+                int minX = Math.Max(0, (int)Math.Floor(lightCx - castR));
+                int maxX = Math.Min(width - 1, (int)Math.Ceiling(lightCx + castR));
+                int minY = Math.Max(0, (int)Math.Floor(lightCy - castR * 0.85f));
+                int maxY = Math.Min(height - 1, (int)Math.Ceiling(lightCy + castR));
+
+                float spillScale = 145.0f * glowFactor * intensity;
+                float coreScale = 230.0f * glowFactor * (intensity + flashCurve * 0.65f);
 
                 for (int py = minY; py <= maxY; py++)
                 {
-                    float dy = py - b.Y;
+                    float dy = py - lightCy;
                     float dySq = dy * dy;
                     int row = py * width;
+
                     for (int px = minX; px <= maxX; px++)
                     {
-                        float dx = px - b.X;
+                        float dx = px - lightCx;
                         float dSq = dx * dx + dySq;
-                        if (dSq >= glowR * glowR) continue;
+                        if (dSq >= castRSq) continue;
 
-                        float t = 1.0f - (float)Math.Sqrt(dSq) * invGlowR;
-                        float falloff = t * t * t;
-                        int a = (int)(255f * glowStrength * falloff * intensity);
+                        int lutIdx = (int)(dSq * invCastRSq * (LutSize - 1));
+                        if (lutIdx >= LutSize) continue;
+
+                        float wideVal = WideLightLut[lutIdx];
+                        float coreVal = HotCoreLut[lutIdx];
+
+                        // Smooth photographic Reinhard roll-off so bright bulbs never clip into a flat disc
+                        float rawEnergy = wideVal * spillScale + coreVal * coreScale;
+                        if (rawEnergy <= 2.5f) continue;
+                        int a = (int)((242.0f * rawEnergy) / (rawEnergy + 165.0f));
                         if (a <= 2) continue;
-                        if (a > 215) a = 215;
 
-                        // Additive-like luminous blend for warm realistic light bloom
-                        BlendLuminous(pixels, row + px, b.R, b.G, b.B, a);
+                        float hotMix = coreVal * (0.50f + flashCurve * 0.45f);
+                        if (hotMix > 0.88f) hotMix = 0.88f;
+
+                        int r = b.R + (int)((255 - b.R) * hotMix);
+                        int g = b.G + (int)((255 - b.G) * hotMix);
+                        int bl = b.B + (int)((255 - b.B) * hotMix);
+
+                        BlendLuminous(pixels, row + px, r, g, bl, a);
                     }
                 }
+            }
 
-                // Tiny dark socket cap attaching bulb to cord
+            // 3. Render metallic sockets, glowing glass bulbs, and crisp star-flare bursts ON TOP of light pools
+            for (int i = 0; i < _bulbCount; i++)
+            {
+                Bulb b = _bulbs[i];
+                float baseInt = ComputeBulbIntensity(i, b);
+                float flashCurve = b.Flash * b.Flash;
+                float coreHot = Clamp(0.28f + baseInt * 0.35f + flashCurve * 0.65f, 0f, 1f);
+
+                // Socket cap attaching bulb to cord
                 int sx = (int)Math.Round(b.X);
-                int sy = (int)Math.Round(b.Y - 2.6f * dpi);
-                PlotOver(pixels, width, height, sx - 1, sy, 46, 56, 50, 230);
-                PlotOver(pixels, width, height, sx, sy, 68, 82, 74, 245);
-                PlotOver(pixels, width, height, sx + 1, sy, 46, 56, 50, 230);
+                int sy = (int)Math.Round(b.Y - 2.7f * dpi);
+                PlotOver(pixels, width, height, sx - 1, sy, 42, 52, 46, 235);
+                PlotOver(pixels, width, height, sx, sy, 74, 88, 78, 250);
+                PlotOver(pixels, width, height, sx + 1, sy, 42, 52, 46, 235);
 
-                // Teardrop / oval glass bulb body
-                float bulbRx = 2.05f * dpi;
-                float bulbRy = 2.85f * dpi;
+                // Teardrop / oval glowing glass bulb
+                float bulbRx = 2.15f * dpi;
+                float bulbRy = 3.0f * dpi;
                 int bx0 = Math.Max(0, (int)Math.Floor(b.X - bulbRx - 1));
                 int bx1 = Math.Min(width - 1, (int)Math.Ceiling(b.X + bulbRx + 1));
                 int by0 = Math.Max(0, (int)Math.Floor(b.Y - bulbRy - 1));
                 int by1 = Math.Min(height - 1, (int)Math.Ceiling(b.Y + bulbRy + 1));
-
-                // Hot incandescent white-tinted core when bright / flashing
-                float coreHot = Clamp(0.32f + flashCurve * 0.68f, 0f, 1f);
 
                 for (int py = by0; py <= by1; py++)
                 {
@@ -259,13 +436,14 @@ namespace TaskbarSnow
                         float cov = Clamp((1.15f - d) * 2.2f, 0f, 1f);
                         if (cov <= 0.02f) continue;
 
-                        // Center of bulb glows brightest (white-hot filament core)
-                        float center = Clamp(1.0f - d * 1.15f, 0f, 1f);
-                        float whiten = Clamp(center * (0.45f + coreHot * 0.55f) + flashCurve * 0.45f, 0f, 1f);
+                        float center = Clamp(1.0f - d * 1.05f, 0f, 1f);
+                        float whiten = Clamp(center * (0.55f + coreHot * 0.45f) + flashCurve * 0.48f, 0f, 1f);
 
-                        int r = (int)(b.R + (255 - b.R) * whiten);
-                        int g = (int)(b.G + (255 - b.G) * whiten);
-                        int bl = (int)(b.B + (255 - b.B) * whiten);
+                        // Dimmer glass when bulb is at low part of wave/alternate cycle, blazing bright at peak
+                        float dimScale = Clamp(0.45f + baseInt * 0.65f + flashCurve * 0.6f, 0.45f, 1.0f);
+                        int r = (int)((b.R + (255 - b.R) * whiten) * dimScale);
+                        int g = (int)((b.G + (255 - b.G) * whiten) * dimScale);
+                        int bl = (int)((b.B + (255 - b.B) * whiten) * dimScale);
                         int a = (int)(cov * (225f + 30f * coreHot));
                         if (a > 255) a = 255;
 
@@ -273,10 +451,10 @@ namespace TaskbarSnow
                     }
                 }
 
-                // Crisp 4-point star-glint ray burst when a bulb flashes brightly!
-                if (flashCurve > 0.08f)
+                // Crisp optical star-flare burst when a bulb flashes brightly!
+                if (flashCurve > 0.06f)
                 {
-                    int rayLen = (int)Math.Round((4.5f + flashCurve * 7.5f) * dpi);
+                    int rayLen = (int)Math.Round((6.0f + flashCurve * 10.5f) * dpi * (0.65f + _glow * 0.005f));
                     int cx = (int)Math.Round(b.X);
                     int cy = (int)Math.Round(b.Y);
 
@@ -284,22 +462,21 @@ namespace TaskbarSnow
                     {
                         float fade = 1.0f - d / (float)(rayLen + 1);
                         fade *= fade;
-                        int ra = (int)(245f * flashCurve * fade);
+                        int ra = (int)(250f * flashCurve * fade);
                         if (ra <= 4) break;
 
-                        int rr = (int)(255 - (255 - b.R) * 0.25f);
-                        int rg = (int)(255 - (255 - b.G) * 0.25f);
-                        int rb = (int)(255 - (255 - b.B) * 0.25f);
+                        int rr = (int)(255 - (255 - b.R) * 0.22f);
+                        int rg = (int)(255 - (255 - b.G) * 0.22f);
+                        int rb = (int)(255 - (255 - b.B) * 0.22f);
 
                         PlotLuminous(pixels, width, height, cx - d, cy, rr, rg, rb, ra);
                         PlotLuminous(pixels, width, height, cx + d, cy, rr, rg, rb, ra);
                         PlotLuminous(pixels, width, height, cx, cy - d, rr, rg, rb, ra);
                         PlotLuminous(pixels, width, height, cx, cy + d, rr, rg, rb, ra);
 
-                        // Subtle shorter diagonal rays at peak flash
                         if (d <= (rayLen >> 1))
                         {
-                            int da = (int)(ra * 0.58f);
+                            int da = (int)(ra * 0.62f);
                             PlotLuminous(pixels, width, height, cx - d, cy - d, 255, 255, 255, da);
                             PlotLuminous(pixels, width, height, cx + d, cy - d, 255, 255, 255, da);
                             PlotLuminous(pixels, width, height, cx - d, cy + d, 255, 255, 255, da);
@@ -367,7 +544,6 @@ namespace TaskbarSnow
                 return;
             }
 
-            // Screen/additive-style luminous premultiplied blend for warm overlapping bulb glow
             int invA = 255 - srcA;
             int dstA = (int)((dst >> 24) & 0xFF);
             int dstR = (int)((dst >> 16) & 0xFF);
@@ -387,9 +563,9 @@ namespace TaskbarSnow
             pixels[idx] = ((uint)outA << 24) | ((uint)outR << 16) | ((uint)outG << 8) | (uint)outB;
         }
 
-        private static float Clamp(float v, float min, float max)
+        private static float Clamp(float val, float min, float max)
         {
-            return v < min ? min : (v > max ? max : v);
+            return val < min ? min : (val > max ? max : val);
         }
     }
 }

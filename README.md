@@ -3,7 +3,7 @@
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-None-brightgreen)](#why-so-lightweight)
-[![Size](https://img.shields.io/badge/Binary-~118%20KB-informational)](#performance-benchmarks)
+[![Size](https://img.shields.io/badge/Binary-~130%20KB-informational)](#performance-benchmarks)
 
 > 🌐 **Language:** **English** | [Polski (README.pl.md)](README.pl.md)
 
@@ -15,7 +15,7 @@
 
 ## Features
 
-- **Christmas Lights Mode (`Snow` / `Lights` / `Both`)** — Festive draped catenary garland along the taskbar with glowing multi-color bulbs, warm breathing pulse, periodic bright star-flash sparkles, and cursor-brush shimmer (~`0.17 ms/frame`, `0` GC). Can run standalone or combined with snow & frost!
+- **Christmas Lights Mode (`Snow` / `Lights` / `Both`)** — Festive draped catenary garland casting realistic, Reinhard tone-mapped pools of light across the taskbar, with **4 palettes** (`Classic`, `Warm`, `Icy`, `Neon`), **4 animations** (`Twinkle`, `Wave`, `Alternate`, `Steady`), and precision sliders for **Light Brightness**, **Bulb Density**, and **Animation Speed**. Can run standalone or combined with snow & frost!
 - **Taskbar Frost / Freeze Effect (0% CPU)** — Procedural frozen-glass ice crystals, branching corner dendrites, and fine crystalline frost grain clinging organically to the taskbar edges (`0% – 100%` slider). Rendered once on a static layered surface for **0.00 ms/frame** animation cost!
 - **4 Visual Snow Styles** — Switch live between **Soft** (smooth anti-aliased flakes), **Pixel** (crisp retro pixel flakes & stepped drifts), **Crystal** (twinkling snow stars), and **Powder** (fine fast-drifting snow dust).
 - **In Taskbar or On Taskbar Placement** — Choose whether snow falls **inside** the taskbar (accumulating along its bottom edge) or **onto** the taskbar from above (accumulating along its top edge).
@@ -60,8 +60,8 @@ Because TaskbarSnow renders **only** the narrow taskbar strip (e.g., `1920 × 48
 
 | Metric (1920 × 48 In-Taskbar / 1920 × 96 On-Taskbar) | Measured Result |
 | --- | --- |
-| Executable size (`TaskbarSnow.exe`) | **~118 KB** (single file, icon, raw UI, snow, lights, frost & 12 languages) |
-| Avg frame time (`Snow` / `Pixel` / `Lights` / `100%` Height) | **0.11–0.18 ms** / **0.07 ms** / **0.17 ms** / **0.11 ms** |
+| Executable size (`TaskbarSnow.exe`) | **~130 KB** (single file, icon, UI, snow, lights, frost & 12 languages) |
+| Avg frame time (`Snow` / `Pixel` / `Wide-Glow Lights` / `100%` Height) | **0.11–0.18 ms** / **0.07 ms** / **0.97 ms** / **0.11 ms** |
 | CPU usage @ 30 FPS (single-core / 8-core total) | **~0.34–0.53% / ~0.04–0.07%** |
 | GC Gen0 collections during rendering | **0** |
 | Managed heap allocation per frame | **0 bytes** |

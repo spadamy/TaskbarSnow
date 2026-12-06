@@ -33,6 +33,24 @@ namespace TaskbarSnow
         public string ModeSnow;
         public string ModeLights;
         public string ModeBoth;
+        public string TabSnowOpts;
+        public string TabLightsOpts;
+
+        // Lights settings labels
+        public string SecLightsPalette;
+        public string PalClassic;
+        public string PalWarm;
+        public string PalIcy;
+        public string PalNeon;
+        public string SecLightsAnim;
+        public string AnimTwinkle;
+        public string AnimWave;
+        public string AnimAlt;
+        public string AnimSteady;
+        public string SecLightsGlow;
+        public string SecLightsDensity;
+        public string SecLightsSpeed;
+
         public string SecPlacement;
         public string HintInTaskbar;
         public string HintOnTaskbar;
@@ -151,6 +169,28 @@ namespace TaskbarSnow
             return Get(lang).Code;
         }
 
+        public static string GetPaletteName(LangStrings t, LightsPalette pal)
+        {
+            switch (pal)
+            {
+                case LightsPalette.WarmWhite: return t.PalWarm;
+                case LightsPalette.Icy: return t.PalIcy;
+                case LightsPalette.Neon: return t.PalNeon;
+                default: return t.PalClassic;
+            }
+        }
+
+        public static string GetAnimName(LangStrings t, LightsAnimation anim)
+        {
+            switch (anim)
+            {
+                case LightsAnimation.Wave: return t.AnimWave;
+                case LightsAnimation.Alternate: return t.AnimAlt;
+                case LightsAnimation.Steady: return t.AnimSteady;
+                default: return t.AnimTwinkle;
+            }
+        }
+
         public static string GetModeName(LangStrings t, EffectMode mode)
         {
             switch (mode)
@@ -201,6 +241,21 @@ namespace TaskbarSnow
                 ModeSnow = "ŚNIEG",
                 ModeLights = "LAMPKI",
                 ModeBoth = "OBA",
+                TabSnowOpts = "OPCJE ŚNIEGU",
+                TabLightsOpts = "OPCJE LAMPEK",
+                SecLightsPalette = "02 / KOLORY LAMPEK",
+                PalClassic = "KLASYK",
+                PalWarm = "CIEPŁE",
+                PalIcy = "ZIMOWE",
+                PalNeon = "NEON",
+                SecLightsAnim = "03 / ANIMACJA LAMPEK",
+                AnimTwinkle = "BŁYSKI",
+                AnimWave = "FALA",
+                AnimAlt = "ZMIENNE",
+                AnimSteady = "STAŁE",
+                SecLightsGlow = "04 / MOC ŚWIATŁA",
+                SecLightsDensity = "05 / ILOŚĆ LAMPEK",
+                SecLightsSpeed = "06 / SZYBKOŚĆ ANIMACJI",
                 SecPlacement = "02 / POŁOŻENIE ŚNIEGU",
                 HintInTaskbar = "WEWNĄTRZ PASKA",
                 HintOnTaskbar = "NA GÓRNEJ KRAWĘDZI",
@@ -260,6 +315,21 @@ namespace TaskbarSnow
                 ModeSnow = "SNOW",
                 ModeLights = "LIGHTS",
                 ModeBoth = "BOTH",
+                TabSnowOpts = "SNOW OPTIONS",
+                TabLightsOpts = "LIGHTS OPTIONS",
+                SecLightsPalette = "02 / LIGHT COLORS",
+                PalClassic = "CLASSIC",
+                PalWarm = "WARM",
+                PalIcy = "ICY",
+                PalNeon = "NEON",
+                SecLightsAnim = "03 / LIGHT ANIMATION",
+                AnimTwinkle = "TWINKLE",
+                AnimWave = "WAVE",
+                AnimAlt = "ALTERNATE",
+                AnimSteady = "STEADY",
+                SecLightsGlow = "04 / LIGHT BRIGHTNESS",
+                SecLightsDensity = "05 / BULB DENSITY",
+                SecLightsSpeed = "06 / ANIMATION SPEED",
                 SecPlacement = "02 / SNOW PLACEMENT",
                 HintInTaskbar = "INSIDE TASKBAR",
                 HintOnTaskbar = "ON TOP EDGE",
@@ -319,6 +389,21 @@ namespace TaskbarSnow
                 ModeSnow = "СНЕГ",
                 ModeLights = "ГИРЛЯНДА",
                 ModeBoth = "ОБА",
+                TabSnowOpts = "ОПЦИИ СНЕГА",
+                TabLightsOpts = "ОПЦИИ ГИРЛЯНДЫ",
+                SecLightsPalette = "02 / ЦВЕТА ЛАМП",
+                PalClassic = "КЛАССИК",
+                PalWarm = "ТЁПЛЫЕ",
+                PalIcy = "ЛЕДЯНЫЕ",
+                PalNeon = "НЕОН",
+                SecLightsAnim = "03 / АНИМАЦИЯ ЛАМП",
+                AnimTwinkle = "ВСПЫШКИ",
+                AnimWave = "ВОЛНА",
+                AnimAlt = "ЧЕРЕДОВ.",
+                AnimSteady = "РОВНЫЙ",
+                SecLightsGlow = "04 / ЯРКОСТЬ СВЕТА",
+                SecLightsDensity = "05 / ЧИСЛО ЛАМП",
+                SecLightsSpeed = "06 / СКОРОСТЬ АНИМАЦИИ",
                 SecPlacement = "02 / РАСПОЛОЖЕНИЕ СНЕГА",
                 HintInTaskbar = "ВНУТРИ ПАНЕЛИ",
                 HintOnTaskbar = "НА ВЕРХНЕМ КРАЕ",
@@ -378,6 +463,21 @@ namespace TaskbarSnow
                 ModeSnow = "СНІГ",
                 ModeLights = "ГІРЛЯНДА",
                 ModeBoth = "ОБИДВА",
+                TabSnowOpts = "ОПЦІЇ СНІГУ",
+                TabLightsOpts = "ОПЦІЇ ГІРЛЯНДИ",
+                SecLightsPalette = "02 / КОЛЬОРИ ЛАМП",
+                PalClassic = "КЛАСИК",
+                PalWarm = "ТЕПЛІ",
+                PalIcy = "КРИЖАНІ",
+                PalNeon = "НЕОН",
+                SecLightsAnim = "03 / АНІМАЦІЯ ЛАМП",
+                AnimTwinkle = "СПАЛАХИ",
+                AnimWave = "ХВИЛЯ",
+                AnimAlt = "ПО ЧЕРЗІ",
+                AnimSteady = "РІВНИЙ",
+                SecLightsGlow = "04 / ЯСКРАВІСТЬ СВІТЛА",
+                SecLightsDensity = "05 / КІЛЬКІСТЬ ЛАМП",
+                SecLightsSpeed = "06 / ШВИДКІСТЬ АНІМАЦІЇ",
                 SecPlacement = "02 / РОЗТАШУВАННЯ СНІГУ",
                 HintInTaskbar = "ВСЕРЕДИНІ ПАНЕЛІ",
                 HintOnTaskbar = "НА ВЕРХНЬОМУ КРАЇ",
@@ -437,6 +537,21 @@ namespace TaskbarSnow
                 ModeSnow = "SCHNEE",
                 ModeLights = "LICHTER",
                 ModeBoth = "BEIDE",
+                TabSnowOpts = "SCHNEE-OPTIONEN",
+                TabLightsOpts = "LICHTER-OPTIONEN",
+                SecLightsPalette = "02 / LICHTFARBEN",
+                PalClassic = "KLASSIK",
+                PalWarm = "WARM",
+                PalIcy = "EISIG",
+                PalNeon = "NEON",
+                SecLightsAnim = "03 / LICHT-ANIMATION",
+                AnimTwinkle = "FUNKELN",
+                AnimWave = "WELLE",
+                AnimAlt = "WECHSEL",
+                AnimSteady = "STETIG",
+                SecLightsGlow = "04 / LEUCHTKRAFT",
+                SecLightsDensity = "05 / LAMPENDICHTE",
+                SecLightsSpeed = "06 / TEMPO",
                 SecPlacement = "02 / POSITION DES SCHNEES",
                 HintInTaskbar = "IN DER TASKLEISTE",
                 HintOnTaskbar = "AUF DER OBERKANTE",
@@ -496,6 +611,21 @@ namespace TaskbarSnow
                 ModeSnow = "NEIGE",
                 ModeLights = "GUIRLANDE",
                 ModeBoth = "LES DEUX",
+                TabSnowOpts = "OPTIONS NEIGE",
+                TabLightsOpts = "OPTIONS GUIRLANDE",
+                SecLightsPalette = "02 / COULEURS",
+                PalClassic = "CLASSIQUE",
+                PalWarm = "CHAUD",
+                PalIcy = "GLACIAL",
+                PalNeon = "NÉON",
+                SecLightsAnim = "03 / ANIMATION",
+                AnimTwinkle = "SCINTIL.",
+                AnimWave = "VAGUE",
+                AnimAlt = "ALTERNÉ",
+                AnimSteady = "FIXE",
+                SecLightsGlow = "04 / LUMINOSITÉ",
+                SecLightsDensity = "05 / DENSITÉ AMPOULES",
+                SecLightsSpeed = "06 / VITESSE ANIMATION",
                 SecPlacement = "02 / POSITION DE LA NEIGE",
                 HintInTaskbar = "DANS LA BARRE",
                 HintOnTaskbar = "SUR LE BORD HAUT",
@@ -555,6 +685,21 @@ namespace TaskbarSnow
                 ModeSnow = "NIEVE",
                 ModeLights = "LUCES",
                 ModeBoth = "AMBOS",
+                TabSnowOpts = "OPCIONES NIEVE",
+                TabLightsOpts = "OPCIONES LUCES",
+                SecLightsPalette = "02 / COLORES DE LUCES",
+                PalClassic = "CLÁSICO",
+                PalWarm = "CÁLIDO",
+                PalIcy = "HELADO",
+                PalNeon = "NEÓN",
+                SecLightsAnim = "03 / ANIMACIÓN DE LUCES",
+                AnimTwinkle = "DESTELLO",
+                AnimWave = "OLA",
+                AnimAlt = "ALTERNO",
+                AnimSteady = "FIJO",
+                SecLightsGlow = "04 / POTENCIA DE LUZ",
+                SecLightsDensity = "05 / DENSIDAD BOMBILLAS",
+                SecLightsSpeed = "06 / VELOCIDAD",
                 SecPlacement = "02 / POSICIÓN DE LA NIEVE",
                 HintInTaskbar = "DENTRO DE LA BARRA",
                 HintOnTaskbar = "SOBRE EL BORDE",
@@ -614,6 +759,21 @@ namespace TaskbarSnow
                 ModeSnow = "NEVE",
                 ModeLights = "LUZES",
                 ModeBoth = "AMBOS",
+                TabSnowOpts = "OPÇÕES NEVE",
+                TabLightsOpts = "OPÇÕES LUZES",
+                SecLightsPalette = "02 / CORES DAS LUZES",
+                PalClassic = "CLÁSSICO",
+                PalWarm = "QUENTE",
+                PalIcy = "GELADO",
+                PalNeon = "NEON",
+                SecLightsAnim = "03 / ANIMAÇÃO DAS LUZES",
+                AnimTwinkle = "BRILHO",
+                AnimWave = "ONDA",
+                AnimAlt = "ALTERN.",
+                AnimSteady = "FIXO",
+                SecLightsGlow = "04 / INTENSIDADE DA LUZ",
+                SecLightsDensity = "05 / DENSIDADE LÂMPADAS",
+                SecLightsSpeed = "06 / VELOCIDADE",
                 SecPlacement = "02 / POSIÇÃO DA NEVE",
                 HintInTaskbar = "DENTRO DA BARRA",
                 HintOnTaskbar = "NA BORDA SUPERIOR",
@@ -673,6 +833,21 @@ namespace TaskbarSnow
                 ModeSnow = "下雪",
                 ModeLights = "彩灯",
                 ModeBoth = "两者",
+                TabSnowOpts = "降雪选项",
+                TabLightsOpts = "彩灯选项",
+                SecLightsPalette = "02 / 彩灯配色",
+                PalClassic = "经典",
+                PalWarm = "暖白",
+                PalIcy = "冰蓝",
+                PalNeon = "霓虹",
+                SecLightsAnim = "03 / 灯光动画",
+                AnimTwinkle = "闪烁",
+                AnimWave = "波浪",
+                AnimAlt = "交替",
+                AnimSteady = "常亮",
+                SecLightsGlow = "04 / 发光亮度",
+                SecLightsDensity = "05 / 灯泡密度",
+                SecLightsSpeed = "06 / 动画速度",
                 SecPlacement = "02 / 降雪位置",
                 HintInTaskbar = "任务栏内部",
                 HintOnTaskbar = "落在任务栏上方",
@@ -732,6 +907,21 @@ namespace TaskbarSnow
                 ModeSnow = "下雪",
                 ModeLights = "彩燈",
                 ModeBoth = "兩者",
+                TabSnowOpts = "降雪選項",
+                TabLightsOpts = "彩燈選項",
+                SecLightsPalette = "02 / 彩燈配色",
+                PalClassic = "經典",
+                PalWarm = "暖白",
+                PalIcy = "冰藍",
+                PalNeon = "霓虹",
+                SecLightsAnim = "03 / 燈光動畫",
+                AnimTwinkle = "閃爍",
+                AnimWave = "波浪",
+                AnimAlt = "交替",
+                AnimSteady = "常亮",
+                SecLightsGlow = "04 / 發光亮度",
+                SecLightsDensity = "05 / 燈泡密度",
+                SecLightsSpeed = "06 / 動畫速度",
                 SecPlacement = "02 / 降雪位置",
                 HintInTaskbar = "工作列內部",
                 HintOnTaskbar = "落在工作列上方",
@@ -791,6 +981,21 @@ namespace TaskbarSnow
                 ModeSnow = "雪",
                 ModeLights = "ライト",
                 ModeBoth = "両方",
+                TabSnowOpts = "雪の設定",
+                TabLightsOpts = "ライト設定",
+                SecLightsPalette = "02 / ライトの色",
+                PalClassic = "クラシック",
+                PalWarm = "暖色",
+                PalIcy = "アイス",
+                PalNeon = "ネオン",
+                SecLightsAnim = "03 / アニメーション",
+                AnimTwinkle = "きらめき",
+                AnimWave = "ウェーブ",
+                AnimAlt = "交互",
+                AnimSteady = "常時点灯",
+                SecLightsGlow = "04 / 光の強さ",
+                SecLightsDensity = "05 / 電球の密度",
+                SecLightsSpeed = "06 / 速度",
                 SecPlacement = "02 / 雪の降る位置",
                 HintInTaskbar = "タスクバー内部",
                 HintOnTaskbar = "タスクバーの上端",
@@ -850,6 +1055,21 @@ namespace TaskbarSnow
                 ModeSnow = "बर्फ",
                 ModeLights = "लाइट्स",
                 ModeBoth = "दोनों",
+                TabSnowOpts = "बर्फ विकल्प",
+                TabLightsOpts = "लाइट्स विकल्प",
+                SecLightsPalette = "02 / लाइट्स के रंग",
+                PalClassic = "क्लासिक",
+                PalWarm = "वार्म",
+                PalIcy = "बर्फीला",
+                PalNeon = "नियॉन",
+                SecLightsAnim = "03 / लाइट एनीमेशन",
+                AnimTwinkle = "चमक",
+                AnimWave = "लहर",
+                AnimAlt = "बारी-बारी",
+                AnimSteady = "स्थिर",
+                SecLightsGlow = "04 / रोशनी की चमक",
+                SecLightsDensity = "05 / बल्ब घनत्व",
+                SecLightsSpeed = "06 / गति",
                 SecPlacement = "02 / बर्फ की स्थिति",
                 HintInTaskbar = "टास्कबार के अंदर",
                 HintOnTaskbar = "टास्कबार के ऊपर",

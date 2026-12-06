@@ -12,7 +12,7 @@ namespace TaskbarSnow
     {
         private const string WindowClassName = "TaskbarSnow_RawSettingsWnd";
         private const int BaseClientWidth = 468;
-        private const int BaseClientHeight = 736;
+        private const int BaseClientHeight = 762;
 
         // Raw monochrome palette (COLORREF = 0x00BBGGRR)
         private const uint ColBg = 0x00121212;
@@ -34,6 +34,9 @@ namespace TaskbarSnow
         private const int DragFallHeight = 2;
         private const int DragFrost = 3;
         private const int DragFps = 4;
+        private const int DragLightsGlow = 5;
+        private const int DragLightsDensity = 6;
+        private const int DragLightsSpeed = 7;
 
         private readonly IntPtr _hInstance;
         private readonly AppConfig _config;
@@ -58,6 +61,7 @@ namespace TaskbarSnow
         private float _dpiScale = 1.0f;
         private int _hoverId = -1;
         private int _dragSlider = DragNone;
+        private bool _showLightsTab;
         private bool _trackingLeave;
         private bool _classRegistered;
         private bool _disposed;
@@ -74,12 +78,34 @@ namespace TaskbarSnow
         private NativeMethods.RECT _rcFallHeightSlider;
         private NativeMethods.RECT _rcFrostSlider;
         private NativeMethods.RECT _rcFpsSlider;
+        private NativeMethods.RECT _rcLightsGlowSlider;
+        private NativeMethods.RECT _rcLightsDensitySlider;
+        private NativeMethods.RECT _rcLightsSpeedSlider;
 
         // Control IDs
         private const int IdLangBase = 100; // 100..111 (12 languages)
         private const int IdModeSnow = 60;
         private const int IdModeLights = 61;
         private const int IdModeBoth = 62;
+        private const int IdTabSnow = 63;
+        private const int IdTabLights = 64;
+        private const int IdPalClassic = 70;
+        private const int IdPalWarm = 71;
+        private const int IdPalIcy = 72;
+        private const int IdPalNeon = 73;
+        private const int IdAnimTwinkle = 74;
+        private const int IdAnimWave = 75;
+        private const int IdAnimAlt = 76;
+        private const int IdAnimSteady = 77;
+        private const int IdLGlowSlider = 80;
+        private const int IdLGlowDec = 81;
+        private const int IdLGlowInc = 82;
+        private const int IdLDensSlider = 83;
+        private const int IdLDensDec = 84;
+        private const int IdLDensInc = 85;
+        private const int IdLSpdSlider = 86;
+        private const int IdLSpdDec = 87;
+        private const int IdLSpdInc = 88;
         private const int IdPlaceIn = 1;
         private const int IdPlaceOn = 2;
         private const int IdStyleSoft = 10;
@@ -415,6 +441,21 @@ namespace TaskbarSnow
                 ApplyFpsSliderFromX(x);
                 return;
             }
+            if (_dragSlider == DragLightsGlow)
+            {
+                ApplyLightsGlowFromX(x);
+                return;
+            }
+            if (_dragSlider == DragLightsDensity)
+            {
+                ApplyLightsDensityFromX(x);
+                return;
+            }
+            if (_dragSlider == DragLightsSpeed)
+            {
+                ApplyLightsSpeedFromX(x);
+                return;
+            }
 
             int hit = HitTest(x, y);
             if (hit != _hoverId)
@@ -441,15 +482,95 @@ namespace TaskbarSnow
             {
                 case IdModeSnow:
                     _config.Mode = EffectMode.Snow;
+                    _showLightsTab = false;
                     NotifyChanged();
                     break;
                 case IdModeLights:
                     _config.Mode = EffectMode.Lights;
+                    _showLightsTab = true;
                     NotifyChanged();
                     break;
                 case IdModeBoth:
                     _config.Mode = EffectMode.Both;
                     NotifyChanged();
+                    break;
+                case IdTabSnow:
+                    _showLightsTab = false;
+                    Invalidate();
+                    break;
+                case IdTabLights:
+                    _showLightsTab = true;
+                    Invalidate();
+                    break;
+
+                case IdPalClassic:
+                    _config.LightsPalette = LightsPalette.Classic;
+                    NotifyChanged();
+                    break;
+                case IdPalWarm:
+                    _config.LightsPalette = LightsPalette.WarmWhite;
+                    NotifyChanged();
+                    break;
+                case IdPalIcy:
+                    _config.LightsPalette = LightsPalette.Icy;
+                    NotifyChanged();
+                    break;
+                case IdPalNeon:
+                    _config.LightsPalette = LightsPalette.Neon;
+                    NotifyChanged();
+                    break;
+
+                case IdAnimTwinkle:
+                    _config.LightsAnimation = LightsAnimation.Twinkle;
+                    NotifyChanged();
+                    break;
+                case IdAnimWave:
+                    _config.LightsAnimation = LightsAnimation.Wave;
+                    NotifyChanged();
+                    break;
+                case IdAnimAlt:
+                    _config.LightsAnimation = LightsAnimation.Alternate;
+                    NotifyChanged();
+                    break;
+                case IdAnimSteady:
+                    _config.LightsAnimation = LightsAnimation.Steady;
+                    NotifyChanged();
+                    break;
+
+                case IdLGlowSlider:
+                    _dragSlider = DragLightsGlow;
+                    NativeMethods.SetCapture(_hwnd);
+                    ApplyLightsGlowFromX(x);
+                    break;
+                case IdLGlowDec:
+                    NudgeLightsGlow(-1);
+                    break;
+                case IdLGlowInc:
+                    NudgeLightsGlow(1);
+                    break;
+
+                case IdLDensSlider:
+                    _dragSlider = DragLightsDensity;
+                    NativeMethods.SetCapture(_hwnd);
+                    ApplyLightsDensityFromX(x);
+                    break;
+                case IdLDensDec:
+                    NudgeLightsDensity(-1);
+                    break;
+                case IdLDensInc:
+                    NudgeLightsDensity(1);
+                    break;
+
+                case IdLSpdSlider:
+                    _dragSlider = DragLightsSpeed;
+                    NativeMethods.SetCapture(_hwnd);
+                    ApplyLightsSpeedFromX(x);
+                    break;
+                case IdLSpdDec:
+                    NudgeLightsSpeed(-1);
+                    break;
+                case IdLSpdInc:
+                    NudgeLightsSpeed(1);
                     break;
 
                 case IdPlaceIn:
@@ -590,6 +711,12 @@ namespace TaskbarSnow
                 NudgeFrost(step);
             else if (_hoverId == IdFpsSlider || _hoverId == IdFpsDec || _hoverId == IdFpsInc)
                 NudgeFps(step);
+            else if (_hoverId == IdLGlowSlider || _hoverId == IdLGlowDec || _hoverId == IdLGlowInc)
+                NudgeLightsGlow(step);
+            else if (_hoverId == IdLDensSlider || _hoverId == IdLDensDec || _hoverId == IdLDensInc)
+                NudgeLightsDensity(step);
+            else if (_hoverId == IdLSpdSlider || _hoverId == IdLSpdDec || _hoverId == IdLSpdInc)
+                NudgeLightsSpeed(step);
         }
 
         private void NudgeDrift(int delta)
@@ -638,6 +765,54 @@ namespace TaskbarSnow
                 _config.TargetFps = val;
                 NotifyChanged();
             }
+        }
+
+        private void NudgeLightsGlow(int delta)
+        {
+            int val = _config.LightsGlow + delta;
+            if (val < 10) val = 10; else if (val > 100) val = 100;
+            if (val != _config.LightsGlow) { _config.LightsGlow = val; NotifyChanged(); }
+        }
+
+        private void NudgeLightsDensity(int delta)
+        {
+            int val = _config.LightsDensity + delta;
+            if (val < 10) val = 10; else if (val > 100) val = 100;
+            if (val != _config.LightsDensity) { _config.LightsDensity = val; NotifyChanged(); }
+        }
+
+        private void NudgeLightsSpeed(int delta)
+        {
+            int val = _config.LightsSpeed + delta;
+            if (val < 10) val = 10; else if (val > 100) val = 100;
+            if (val != _config.LightsSpeed) { _config.LightsSpeed = val; NotifyChanged(); }
+        }
+
+        private void ApplyLightsGlowFromX(int x)
+        {
+            int w = Math.Max(1, _rcLightsGlowSlider.Width);
+            float t = (x - _rcLightsGlowSlider.Left) / (float)w;
+            if (t < 0f) t = 0f; else if (t > 1f) t = 1f;
+            int val = 10 + (int)Math.Round(t * 90.0f);
+            if (val != _config.LightsGlow) { _config.LightsGlow = val; NotifyChanged(); }
+        }
+
+        private void ApplyLightsDensityFromX(int x)
+        {
+            int w = Math.Max(1, _rcLightsDensitySlider.Width);
+            float t = (x - _rcLightsDensitySlider.Left) / (float)w;
+            if (t < 0f) t = 0f; else if (t > 1f) t = 1f;
+            int val = 10 + (int)Math.Round(t * 90.0f);
+            if (val != _config.LightsDensity) { _config.LightsDensity = val; NotifyChanged(); }
+        }
+
+        private void ApplyLightsSpeedFromX(int x)
+        {
+            int w = Math.Max(1, _rcLightsSpeedSlider.Width);
+            float t = (x - _rcLightsSpeedSlider.Left) / (float)w;
+            if (t < 0f) t = 0f; else if (t > 1f) t = 1f;
+            int val = 10 + (int)Math.Round(t * 90.0f);
+            if (val != _config.LightsSpeed) { _config.LightsSpeed = val; NotifyChanged(); }
         }
 
         private void ApplyDriftSliderFromX(int x)
@@ -790,57 +965,110 @@ namespace TaskbarSnow
                 new string[] { tr.ModeSnow, tr.ModeLights, tr.ModeBoth },
                 new int[] { IdModeSnow, IdModeLights, IdModeBoth },
                 (int)_config.Mode);
-            y += S(35);
+            y += S(33);
 
-            // 02. Placement: IN TASKBAR vs ON TASKBAR
-            DrawSectionLabel(dc, pad, y, contentW, tr.SecPlacement,
-                _config.Placement == SnowPlacement.OnTaskbar ? tr.HintOnTaskbar : tr.HintInTaskbar);
-            y += S(17);
-            DrawSegmentedRow(dc, pad, y, contentW, S(26),
-                new string[] { tr.PlaceIn, tr.PlaceOn },
-                new int[] { IdPlaceIn, IdPlaceOn },
-                _config.Placement == SnowPlacement.InTaskbar ? 0 : 1);
-            y += S(35);
+            bool showingLightsPanel = (_config.Mode == EffectMode.Lights) || (_config.Mode == EffectMode.Both && _showLightsTab);
 
-            // 03. Snow Style
-            DrawSectionLabel(dc, pad, y, contentW, tr.SecStyle, Localization.GetStyleName(tr, _config.Style));
-            y += S(17);
-            DrawSegmentedRow(dc, pad, y, contentW, S(26),
-                new string[] { tr.StyleSoft, tr.StylePixel, tr.StyleCrystal, tr.StylePowder },
-                new int[] { IdStyleSoft, IdStylePixel, IdStyleCrystal, IdStylePowder },
-                (int)_config.Style);
-            y += S(35);
+            // In BOTH mode, show compact sharp sub-tab bar to configure either Snow or Lights cleanly
+            if (_config.Mode == EffectMode.Both)
+            {
+                DrawSegmentedRow(dc, pad, y, contentW, S(22),
+                    new string[] { tr.TabSnowOpts, tr.TabLightsOpts },
+                    new int[] { IdTabSnow, IdTabLights },
+                    showingLightsPanel ? 1 : 0);
+                y += S(30);
+            }
 
-            // 04. Snow Intensity
-            DrawSectionLabel(dc, pad, y, contentW, tr.SecIntensity, Localization.GetIntensityName(tr, _config.Intensity));
-            y += S(17);
-            DrawSegmentedRow(dc, pad, y, contentW, S(26),
-                new string[] { tr.IntLight, tr.IntNormal, tr.IntHeavy, tr.IntBlizzard },
-                new int[] { IdIntLight, IdIntNormal, IdIntHeavy, IdIntBlizzard },
-                (int)_config.Intensity);
-            y += S(36);
+            if (!showingLightsPanel)
+            {
+                // 02. Placement: IN TASKBAR vs ON TASKBAR
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecPlacement,
+                    _config.Placement == SnowPlacement.OnTaskbar ? tr.HintOnTaskbar : tr.HintInTaskbar);
+                y += S(17);
+                DrawSegmentedRow(dc, pad, y, contentW, S(26),
+                    new string[] { tr.PlaceIn, tr.PlaceOn },
+                    new int[] { IdPlaceIn, IdPlaceOn },
+                    _config.Placement == SnowPlacement.InTaskbar ? 0 : 1);
+                y += S(35);
 
-            // 05. Drift Thickness Slider (0..100%, 1% precision + [-]/[+] buttons)
-            string driftTag = _config.DriftThickness == 0
-                ? ("0% [" + tr.OffTag + "]")
-                : (_config.DriftThickness + "%");
-            DrawSectionLabel(dc, pad, y, contentW, tr.SecDrift, driftTag);
-            y += S(17);
-            _rcDriftSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdDriftDec, IdDriftSlider, IdDriftInc, _config.DriftThickness / 100.0f);
-            y += S(31);
+                // 03. Snow Style
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecStyle, Localization.GetStyleName(tr, _config.Style));
+                y += S(17);
+                DrawSegmentedRow(dc, pad, y, contentW, S(26),
+                    new string[] { tr.StyleSoft, tr.StylePixel, tr.StyleCrystal, tr.StylePowder },
+                    new int[] { IdStyleSoft, IdStylePixel, IdStyleCrystal, IdStylePowder },
+                    (int)_config.Style);
+                y += S(35);
 
-            // 06. Fall Height Slider (0% Auto/Bar .. 100% Full Screen, 1% precision + px readout + [-]/[+] buttons)
-            int scrH = Math.Max(200, NativeMethods.GetSystemMetrics(1));
-            int approxPx = (int)Math.Round(scrH * (_config.FallHeightPercent / 100.0));
-            string fallTag = _config.FallHeightPercent == 0
-                ? tr.FallAuto
-                : (_config.FallHeightPercent == 100
-                    ? ("100% [" + tr.FallFull + "]")
-                    : (_config.FallHeightPercent + "% (~" + approxPx + "px)"));
-            DrawSectionLabel(dc, pad, y, contentW, tr.SecFallHeight, fallTag);
-            y += S(17);
-            _rcFallHeightSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdFallDec, IdFallHeightSlider, IdFallInc, _config.FallHeightPercent / 100.0f);
-            y += S(31);
+                // 04. Snow Intensity
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecIntensity, Localization.GetIntensityName(tr, _config.Intensity));
+                y += S(17);
+                DrawSegmentedRow(dc, pad, y, contentW, S(26),
+                    new string[] { tr.IntLight, tr.IntNormal, tr.IntHeavy, tr.IntBlizzard },
+                    new int[] { IdIntLight, IdIntNormal, IdIntHeavy, IdIntBlizzard },
+                    (int)_config.Intensity);
+                y += S(36);
+
+                // 05. Drift Thickness Slider (0..100%)
+                string driftTag = _config.DriftThickness == 0
+                    ? ("0% [" + tr.OffTag + "]")
+                    : (_config.DriftThickness + "%");
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecDrift, driftTag);
+                y += S(17);
+                _rcDriftSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdDriftDec, IdDriftSlider, IdDriftInc, _config.DriftThickness / 100.0f);
+                y += S(31);
+
+                // 06. Fall Height Slider (0..100%)
+                int scrH = Math.Max(200, NativeMethods.GetSystemMetrics(1));
+                int approxPx = (int)Math.Round(scrH * (_config.FallHeightPercent / 100.0));
+                string fallTag = _config.FallHeightPercent == 0
+                    ? tr.FallAuto
+                    : (_config.FallHeightPercent == 100
+                        ? ("100% [" + tr.FallFull + "]")
+                        : (_config.FallHeightPercent + "% (~" + approxPx + "px)"));
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecFallHeight, fallTag);
+                y += S(17);
+                _rcFallHeightSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdFallDec, IdFallHeightSlider, IdFallInc, _config.FallHeightPercent / 100.0f);
+                y += S(31);
+            }
+            else
+            {
+                // 02. Lights Color Palette
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecLightsPalette, Localization.GetPaletteName(tr, _config.LightsPalette));
+                y += S(17);
+                DrawSegmentedRow(dc, pad, y, contentW, S(26),
+                    new string[] { tr.PalClassic, tr.PalWarm, tr.PalIcy, tr.PalNeon },
+                    new int[] { IdPalClassic, IdPalWarm, IdPalIcy, IdPalNeon },
+                    (int)_config.LightsPalette);
+                y += S(35);
+
+                // 03. Lights Animation Mode
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecLightsAnim, Localization.GetAnimName(tr, _config.LightsAnimation));
+                y += S(17);
+                DrawSegmentedRow(dc, pad, y, contentW, S(26),
+                    new string[] { tr.AnimTwinkle, tr.AnimWave, tr.AnimAlt, tr.AnimSteady },
+                    new int[] { IdAnimTwinkle, IdAnimWave, IdAnimAlt, IdAnimSteady },
+                    (int)_config.LightsAnimation);
+                y += S(36);
+
+                // 04. Light Brightness / Emitted Glow Slider (10..100%)
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecLightsGlow, _config.LightsGlow + "%");
+                y += S(17);
+                _rcLightsGlowSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdLGlowDec, IdLGlowSlider, IdLGlowInc, (_config.LightsGlow - 10.0f) / 90.0f);
+                y += S(34);
+
+                // 05. Bulb Density Slider (10..100%)
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecLightsDensity, _config.LightsDensity + "%");
+                y += S(17);
+                _rcLightsDensitySlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdLDensDec, IdLDensSlider, IdLDensInc, (_config.LightsDensity - 10.0f) / 90.0f);
+                y += S(34);
+
+                // 06. Animation Speed Slider (10..100%)
+                DrawSectionLabel(dc, pad, y, contentW, tr.SecLightsSpeed, _config.LightsSpeed + "%");
+                y += S(17);
+                _rcLightsSpeedSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdLSpdDec, IdLSpdSlider, IdLSpdInc, (_config.LightsSpeed - 10.0f) / 90.0f);
+                y += S(34);
+            }
 
             // 07. Taskbar Frost Effect Slider (0..100%, 1% precision + [-]/[+] buttons)
             string frostTag = _config.FrostLevel == 0
@@ -973,7 +1201,10 @@ namespace TaskbarSnow
                 (_dragSlider == DragDrift && id == IdDriftSlider) ||
                 (_dragSlider == DragFallHeight && id == IdFallHeightSlider) ||
                 (_dragSlider == DragFrost && id == IdFrostSlider) ||
-                (_dragSlider == DragFps && id == IdFpsSlider);
+                (_dragSlider == DragFps && id == IdFpsSlider) ||
+                (_dragSlider == DragLightsGlow && id == IdLGlowSlider) ||
+                (_dragSlider == DragLightsDensity && id == IdLDensSlider) ||
+                (_dragSlider == DragLightsSpeed && id == IdLSpdSlider);
 
             FillBox(dc, r, ColTrackBg);
             FrameBox(dc, r, hover ? ColBorderHi : ColBorder);

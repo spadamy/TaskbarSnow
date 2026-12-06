@@ -2,6 +2,16 @@
 
 All notable changes to **TaskbarSnow** are documented in this file.
 
+## [1.6.0] - 2026-12-06
+
+### Added
+- **Photographic Wide-Cast Light Emission** in `LightsEngine.cs`:
+  - Dual-layer squared-distance LUT (`WideLightLut` + `HotCoreLut`) with smooth **Reinhard optical tone-mapping** so bulbs cast genuine wide pools of warm/colored light across the taskbar surface without flat-disc clipping (`< 1 ms/frame`, `0` GC).
+- **Full Christmas Lights Customization** (localized in all 12 languages, with contextual Snow/Lights tabs in `Both` mode):
+  - **4 Color Palettes**: `Classic`, `Warm White`, `Icy`, `Neon`
+  - **4 Animations**: `Twinkle` (breathing + periodic star-flashes), `Wave`, `Alternate`, `Steady`
+  - **3 Precision Sliders (`10% – 100%`, 1% step + `[-]`/`[+]` + mouse wheel)**: `Light Brightness`, `Bulb Density`, and `Animation Speed`
+
 ## [1.5.0] - 2026-12-06
 
 ### Added
