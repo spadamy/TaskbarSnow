@@ -40,9 +40,9 @@ namespace TaskbarSnow
         public SnowStyle Style = SnowStyle.Soft;
         public SnowPlacement Placement = SnowPlacement.InTaskbar;
         public SnowIntensity Intensity = SnowIntensity.Normal;
-        public int DriftThickness = 45;     // 0..100 % (0 = off, 45 = subtle tiny drifts, 100 = deep drifts)
-        public int FallHeightPercent = 0;   // 0 = Auto/Taskbar compact, 5..100 = % of screen height
-        public int TargetFps = 30;          // 15..60 FPS
+        public int DriftThickness = 45;     // 0..100 % (1% precision)
+        public int FallHeightPercent = 0;   // 0 = Auto/Taskbar compact, 1..100 % (1% precision)
+        public int TargetFps = 30;          // 10..120 FPS (1 FPS precision)
         public bool EcoOnBattery = true;
         public bool MouseBreeze = true;
         public bool PauseOnFullscreen = true;
@@ -123,7 +123,7 @@ namespace TaskbarSnow
                     {
                         int fps;
                         if (int.TryParse(val, out fps))
-                            cfg.TargetFps = ClampInt(fps, 15, 60);
+                            cfg.TargetFps = ClampInt(fps, 10, 120);
                     }
                     else if (string.Equals(key, "EcoOnBattery", StringComparison.OrdinalIgnoreCase))
                     {

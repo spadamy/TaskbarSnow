@@ -85,8 +85,14 @@ namespace TaskbarSnow
         private const int IdIntHeavy = 22;
         private const int IdIntBlizzard = 23;
         private const int IdDriftSlider = 30;
+        private const int IdDriftDec = 33;
+        private const int IdDriftInc = 34;
         private const int IdFallHeightSlider = 31;
+        private const int IdFallDec = 35;
+        private const int IdFallInc = 36;
         private const int IdFpsSlider = 32;
+        private const int IdFpsDec = 37;
+        private const int IdFpsInc = 38;
         private const int IdChkBreeze = 40;
         private const int IdChkFullscreen = 41;
         private const int IdChkMultiMon = 42;
@@ -333,6 +339,10 @@ namespace TaskbarSnow
                     }
                     return IntPtr.Zero;
 
+                case NativeMethods.WM_MOUSEWHEEL:
+                    OnMouseWheel(GetHiWord(wParam));
+                    return IntPtr.Zero;
+
                 case NativeMethods.WM_SETCURSOR:
                     if ((lParam.ToInt64() & 0xFFFF) == 1)
                     {
@@ -461,17 +471,35 @@ namespace TaskbarSnow
                     NativeMethods.SetCapture(_hwnd);
                     ApplyDriftSliderFromX(x);
                     break;
+                case IdDriftDec:
+                    NudgeDrift(-1);
+                    break;
+                case IdDriftInc:
+                    NudgeDrift(1);
+                    break;
 
                 case IdFallHeightSlider:
                     _dragSlider = DragFallHeight;
                     NativeMethods.SetCapture(_hwnd);
                     ApplyFallHeightSliderFromX(x);
                     break;
+                case IdFallDec:
+                    NudgeFallHeight(-1);
+                    break;
+                case IdFallInc:
+                    NudgeFallHeight(1);
+                    break;
 
                 case IdFpsSlider:
                     _dragSlider = DragFps;
                     NativeMethods.SetCapture(_hwnd);
                     ApplyFpsSliderFromX(x);
+                    break;
+                case IdFpsDec:
+                    NudgeFps(-1);
+                    break;
+                case IdFpsInc:
+                    NudgeFps(1);
                     break;
 
                 case IdChkBreeze:
@@ -508,13 +536,62 @@ namespace TaskbarSnow
             }
         }
 
+        private void OnMouseWheel(int delta)
+        {
+            int step = delta > 0 ? 1 : (delta < 0 ? -1 : 0);
+            if (step == 0) return;
+
+            if (_hoverId == IdDriftSlider || _hoverId == IdDriftDec || _hoverId == IdDriftInc)
+                NudgeDrift(step);
+            else if (_hoverId == IdFallHeightSlider || _hoverId == IdFallDec || _hoverId == IdFallInc)
+                NudgeFallHeight(step);
+            else if (_hoverId == IdFpsSlider || _hoverId == IdFpsDec || _hoverId == IdFpsInc)
+                NudgeFps(step);
+        }
+
+        private void NudgeDrift(int delta)
+        {
+            int val = _config.DriftThickness + delta;
+            if (val < 0) val = 0;
+            else if (val > 100) val = 100;
+            if (val != _config.DriftThickness)
+            {
+                _config.DriftThickness = val;
+                NotifyChanged();
+            }
+        }
+
+        private void NudgeFallHeight(int delta)
+        {
+            int val = _config.FallHeightPercent + delta;
+            if (val < 0) val = 0;
+            else if (val > 100) val = 100;
+            if (val != _config.FallHeightPercent)
+            {
+                _config.FallHeightPercent = val;
+                NotifyChanged();
+            }
+        }
+
+        private void NudgeFps(int delta)
+        {
+            int val = _config.TargetFps + delta;
+            if (val < 10) val = 10;
+            else if (val > 120) val = 120;
+            if (val != _config.TargetFps)
+            {
+                _config.TargetFps = val;
+                NotifyChanged();
+            }
+        }
+
         private void ApplyDriftSliderFromX(int x)
         {
             int w = Math.Max(1, _rcDriftSlider.Width);
             float t = (x - _rcDriftSlider.Left) / (float)w;
             if (t < 0f) t = 0f;
             else if (t > 1f) t = 1f;
-            int val = (int)Math.Round(t * 20.0f) * 5;
+            int val = (int)Math.Round(t * 100.0f); // exact 1% precision (0..100%)
             if (val != _config.DriftThickness)
             {
                 _config.DriftThickness = val;
@@ -528,7 +605,7 @@ namespace TaskbarSnow
             float t = (x - _rcFallHeightSlider.Left) / (float)w;
             if (t < 0f) t = 0f;
             else if (t > 1f) t = 1f;
-            int val = (int)Math.Round(t * 20.0f) * 5; // 0..100% in 5% steps
+            int val = (int)Math.Round(t * 100.0f); // exact 1% precision (0..100%)
             if (val != _config.FallHeightPercent)
             {
                 _config.FallHeightPercent = val;
@@ -542,9 +619,9 @@ namespace TaskbarSnow
             float t = (x - _rcFpsSlider.Left) / (float)w;
             if (t < 0f) t = 0f;
             else if (t > 1f) t = 1f;
-            int val = 15 + (int)Math.Round(t * 9.0f) * 5;
-            if (val < 15) val = 15;
-            else if (val > 60) val = 60;
+            int val = 10 + (int)Math.Round(t * 110.0f); // exact 1 FPS precision (10..120 FPS)
+            if (val < 10) val = 10;
+            else if (val > 120) val = 120;
 
             if (val != _config.TargetFps)
             {
@@ -666,32 +743,33 @@ namespace TaskbarSnow
                 (int)_config.Intensity);
             y += S(40);
 
-            // 04. Drift Thickness Slider (0..100%)
+            // 04. Drift Thickness Slider (0..100%, 1% precision + [-]/[+] buttons)
             string driftTag = _config.DriftThickness == 0
                 ? ("0% [" + tr.OffTag + "]")
                 : (_config.DriftThickness + "%");
             DrawSectionLabel(dc, pad, y, contentW, tr.SecDrift, driftTag);
             y += S(18);
-            _rcDriftSlider = MakeRect(pad, y, contentW, S(22));
-            DrawRawSlider(dc, _rcDriftSlider, IdDriftSlider, _config.DriftThickness / 100.0f);
+            _rcDriftSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdDriftDec, IdDriftSlider, IdDriftInc, _config.DriftThickness / 100.0f);
             y += S(34);
 
-            // 05. Fall Height Slider (0% Auto/Bar .. 100% Full Screen)
+            // 05. Fall Height Slider (0% Auto/Bar .. 100% Full Screen, 1% precision + px readout + [-]/[+] buttons)
+            int scrH = Math.Max(200, NativeMethods.GetSystemMetrics(1));
+            int approxPx = (int)Math.Round(scrH * (_config.FallHeightPercent / 100.0));
             string fallTag = _config.FallHeightPercent == 0
                 ? tr.FallAuto
-                : (_config.FallHeightPercent == 100 ? ("100% [" + tr.FallFull + "]") : (_config.FallHeightPercent + "%"));
+                : (_config.FallHeightPercent == 100
+                    ? ("100% [" + tr.FallFull + "]")
+                    : (_config.FallHeightPercent + "% (~" + approxPx + "px)"));
             DrawSectionLabel(dc, pad, y, contentW, tr.SecFallHeight, fallTag);
             y += S(18);
-            _rcFallHeightSlider = MakeRect(pad, y, contentW, S(22));
-            DrawRawSlider(dc, _rcFallHeightSlider, IdFallHeightSlider, _config.FallHeightPercent / 100.0f);
+            _rcFallHeightSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdFallDec, IdFallHeightSlider, IdFallInc, _config.FallHeightPercent / 100.0f);
             y += S(34);
 
-            // 06. Smoothness / FPS Slider (15..60 FPS)
+            // 06. Smoothness / FPS Slider (10..120 FPS, 1 FPS precision + [-]/[+] buttons)
             string fpsMode = _config.TargetFps <= 20 ? tr.FpsEco : (_config.TargetFps <= 35 ? tr.FpsBalanced : tr.FpsSmooth);
             DrawSectionLabel(dc, pad, y, contentW, tr.SecFps, _config.TargetFps + " FPS [" + fpsMode + "]");
             y += S(18);
-            _rcFpsSlider = MakeRect(pad, y, contentW, S(22));
-            DrawRawSlider(dc, _rcFpsSlider, IdFpsSlider, (_config.TargetFps - 15.0f) / 45.0f);
+            _rcFpsSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdFpsDec, IdFpsSlider, IdFpsInc, (_config.TargetFps - 10.0f) / 110.0f);
             y += S(36);
 
             // 06. System Options (sharp square checkboxes)
@@ -783,6 +861,20 @@ namespace TaskbarSnow
                 : (active ? _hFontLabel : _hFontBody);
             DrawTextStr(dc, font, text, r, fg,
                 NativeMethods.DT_CENTER | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE | NativeMethods.DT_NOPREFIX);
+        }
+
+        private NativeMethods.RECT DrawRawSliderRow(IntPtr dc, int x, int y, int totalW, int h, int decId, int sliderId, int incId, float normalized)
+        {
+            int btnW = S(24);
+            int gap = S(4);
+            NativeMethods.RECT rcDec = MakeRect(x, y, btnW, h);
+            NativeMethods.RECT rcSlider = MakeRect(x + btnW + gap, y, totalW - (btnW + gap) * 2, h);
+            NativeMethods.RECT rcInc = MakeRect(x + totalW - btnW, y, btnW, h);
+
+            DrawRawButton(dc, rcDec, decId, "-", false, true);
+            DrawRawSlider(dc, rcSlider, sliderId, normalized);
+            DrawRawButton(dc, rcInc, incId, "+", false, true);
+            return rcSlider;
         }
 
         private void DrawRawSlider(IntPtr dc, NativeMethods.RECT r, int id, float normalized)

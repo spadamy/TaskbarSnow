@@ -35,6 +35,7 @@ namespace TaskbarSnow
         public const uint WM_LBUTTONUP = 0x0202;
         public const uint WM_LBUTTONDBLCLK = 0x0203;
         public const uint WM_RBUTTONUP = 0x0205;
+        public const uint WM_MOUSEWHEEL = 0x020A;
         public const uint WM_POWERBROADCAST = 0x0218;
         public const uint WM_MOUSELEAVE = 0x02A3;
         public const uint WM_WTSSESSION_CHANGE = 0x02B1;

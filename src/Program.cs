@@ -439,7 +439,7 @@ namespace TaskbarSnow
             if (_config.EcoOnBattery && _onBattery && effectiveFps > 20)
                 effectiveFps = 20;
 
-            uint intervalMs = (uint)Math.Max(15, 1000 / Math.Max(15, effectiveFps));
+            uint intervalMs = (uint)Math.Max(8, (int)Math.Round(1000.0 / Math.Max(10, effectiveFps)));
             if (intervalMs != _activeFrameMs)
             {
                 NativeMethods.SetTimer(_controllerHwnd, FrameTimerId, intervalMs, IntPtr.Zero);
