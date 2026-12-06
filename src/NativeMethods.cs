@@ -8,6 +8,10 @@ namespace TaskbarSnow
         // Window Styles
         public const uint WS_POPUP = 0x80000000;
         public const uint WS_VISIBLE = 0x10000000;
+        public const uint WS_CAPTION = 0x00C00000;
+        public const uint WS_SYSMENU = 0x00080000;
+        public const uint WS_BORDER = 0x00800000;
+        public const uint WS_MINIMIZEBOX = 0x00020000;
 
         public const uint WS_EX_TOPMOST = 0x00000008;
         public const uint WS_EX_TRANSPARENT = 0x00000020;
@@ -17,20 +21,65 @@ namespace TaskbarSnow
 
         // Window Messages
         public const uint WM_DESTROY = 0x0002;
+        public const uint WM_PAINT = 0x000F;
         public const uint WM_CLOSE = 0x0010;
+        public const uint WM_ERASEBKGND = 0x0014;
         public const uint WM_SETTINGCHANGE = 0x001A;
+        public const uint WM_SETCURSOR = 0x0020;
         public const uint WM_DISPLAYCHANGE = 0x007E;
+        public const uint WM_KEYDOWN = 0x0100;
         public const uint WM_COMMAND = 0x0111;
         public const uint WM_TIMER = 0x0113;
+        public const uint WM_MOUSEMOVE = 0x0200;
+        public const uint WM_LBUTTONDOWN = 0x0201;
+        public const uint WM_LBUTTONUP = 0x0202;
+        public const uint WM_LBUTTONDBLCLK = 0x0203;
+        public const uint WM_RBUTTONUP = 0x0205;
         public const uint WM_POWERBROADCAST = 0x0218;
+        public const uint WM_MOUSELEAVE = 0x02A3;
         public const uint WM_WTSSESSION_CHANGE = 0x02B1;
         public const uint WM_DPICHANGED = 0x02E0;
         public const uint WM_USER = 0x0400;
         public const uint WM_TRAYICON = WM_USER + 1;
-
-        public const uint WM_LBUTTONDBLCLK = 0x0203;
-        public const uint WM_RBUTTONUP = 0x0205;
         public const uint WM_CONTEXTMENU = 0x007B;
+
+        // Key codes
+        public const int VK_ESCAPE = 0x1B;
+
+        // ShowWindow commands
+        public const int SW_HIDE = 0;
+        public const int SW_SHOWNORMAL = 1;
+        public const int SW_SHOWNOACTIVATE = 4;
+        public const int SW_RESTORE = 9;
+
+        // DWM attributes (Windows 11 sharp corners + dark title bar)
+        public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        public const int DWMWA_BORDER_COLOR = 34;
+        public const int DWMWA_CAPTION_COLOR = 35;
+        public const int DWMWA_TEXT_COLOR = 36;
+        public const int DWMWCP_DONOTROUND = 1;
+
+        // GDI / DrawText
+        public const int TRANSPARENT = 1;
+        public const uint DT_LEFT = 0x0000;
+        public const uint DT_CENTER = 0x0001;
+        public const uint DT_RIGHT = 0x0002;
+        public const uint DT_VCENTER = 0x0004;
+        public const uint DT_SINGLELINE = 0x0020;
+        public const uint DT_NOPREFIX = 0x0800;
+        public const uint SRCCOPY = 0x00CC0020;
+
+        // Cursors
+        public static readonly IntPtr IDC_ARROW = new IntPtr(32512);
+        public static readonly IntPtr IDC_HAND = new IntPtr(32649);
+
+        // Class styles
+        public const uint CS_HREDRAW = 0x0002;
+        public const uint CS_VREDRAW = 0x0001;
+
+        // TrackMouseEvent
+        public const uint TME_LEAVE = 0x00000002;
 
         // Power & Session constants
         public const int PBT_APMSUSPEND = 0x0004;
@@ -49,10 +98,6 @@ namespace TaskbarSnow
         public const uint SWP_NOACTIVATE = 0x0010;
         public const uint SWP_SHOWWINDOW = 0x0040;
         public const uint SWP_HIDEWINDOW = 0x0080;
-
-        // ShowWindow commands
-        public const int SW_HIDE = 0;
-        public const int SW_SHOWNOACTIVATE = 4;
 
         // UpdateLayeredWindow
         public const byte AC_SRC_OVER = 0x00;
@@ -237,6 +282,30 @@ namespace TaskbarSnow
         }
 
         [StructLayout(LayoutKind.Sequential)]
+        public struct PAINTSTRUCT
+        {
+            public IntPtr hdc;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool fErase;
+            public RECT rcPaint;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool fRestore;
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool fIncUpdate;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)]
+            public byte[] rgbReserved;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct TRACKMOUSEEVENT
+        {
+            public uint cbSize;
+            public uint dwFlags;
+            public IntPtr hwndTrack;
+            public uint dwHoverTime;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
         public struct SYSTEM_POWER_STATUS
         {
             public byte ACLineStatus;
@@ -379,9 +448,89 @@ namespace TaskbarSnow
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern uint RegisterWindowMessageW(string lpString);
 
+        [DllImport("user32.dll")]
+        public static extern IntPtr BeginPaint(IntPtr hWnd, out PAINTSTRUCT lpPaint);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool EndPaint(IntPtr hWnd, ref PAINTSTRUCT lpPaint);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, [MarshalAs(UnmanagedType.Bool)] bool bErase);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool AdjustWindowRectEx(ref RECT lpRect, uint dwStyle, [MarshalAs(UnmanagedType.Bool)] bool bMenu, uint dwExStyle);
+
+        [DllImport("user32.dll")]
+        public static extern int FillRect(IntPtr hDC, ref RECT lprc, IntPtr hbr);
+
+        [DllImport("user32.dll")]
+        public static extern int FrameRect(IntPtr hDC, ref RECT lprc, IntPtr hbr);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int DrawTextW(IntPtr hDC, string lpchText, int nCount, ref RECT lpRect, uint uFormat);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr SetCapture(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ReleaseCapture();
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr LoadCursorW(IntPtr hInstance, IntPtr lpCursorName);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr SetCursor(IntPtr hCursor);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool TrackMouseEvent(ref TRACKMOUSEEVENT lpEventTrack);
+
+        [DllImport("user32.dll")]
+        public static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        public static extern int GetSystemMetrics(int nIndex);
+
         // Gdi32
         [DllImport("gdi32.dll", SetLastError = true)]
         public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+        [DllImport("gdi32.dll", SetLastError = true)]
+        public static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int nWidth, int nHeight);
+
+        [DllImport("gdi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool BitBlt(
+            IntPtr hdcDest, int nXDest, int nYDest, int nWidth, int nHeight,
+            IntPtr hdcSrc, int nXSrc, int nYSrc, uint dwRop);
+
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr CreateSolidBrush(uint crColor);
+
+        [DllImport("gdi32.dll")]
+        public static extern int SetBkMode(IntPtr hdc, int iBkMode);
+
+        [DllImport("gdi32.dll")]
+        public static extern uint SetTextColor(IntPtr hdc, uint crColor);
+
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+        public static extern IntPtr CreateFontW(
+            int nHeight, int nWidth, int nEscapement, int nOrientation,
+            int fnWeight, uint fdwItalic, uint fdwUnderline, uint fdwStrikeOut,
+            uint fdwCharSet, uint fdwOutputPrecision, uint fdwClipPrecision,
+            uint fdwQuality, uint fdwPitchAndFamily, string lpszFace);
+
+        // DwmApi (disable rounded corners on Windows 11 + dark chrome)
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
         [DllImport("gdi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]

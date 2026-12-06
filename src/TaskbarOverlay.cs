@@ -6,6 +6,8 @@ namespace TaskbarSnow
     /// <summary>
     /// Manages a single click-through, per-pixel transparent layered overlay window
     /// bound to one Windows taskbar (primary Shell_TrayWnd or secondary Shell_SecondaryTrayWnd).
+    /// Automatically adapts to dynamic taskbar size changes, DPI changes, auto-hide,
+    /// and IN-taskbar vs ON-taskbar placement.
     /// </summary>
     internal sealed class TaskbarOverlay : IDisposable
     {
@@ -18,7 +20,9 @@ namespace TaskbarSnow
         private IntPtr _oldBitmap;
         private IntPtr _dibBits;
 
-        private NativeMethods.RECT _lastRect;
+        private NativeMethods.RECT _lastTaskbarRect;
+        private NativeMethods.RECT _lastOverlayRect;
+        private SnowPlacement _placement;
         private int _bufferWidth;
         private int _bufferHeight;
         private bool _visible;
@@ -32,8 +36,9 @@ namespace TaskbarSnow
         public TaskbarOverlay(IntPtr taskbarHwnd, string overlayClassName, IntPtr hInstance, AppConfig config, int seed)
         {
             _taskbarHwnd = taskbarHwnd;
+            _placement = config.Placement;
             _engine = new SnowEngine(seed);
-            _engine.Configure(config.Intensity, config.DriftSize);
+            _engine.Configure(config);
 
             uint exStyle =
                 NativeMethods.WS_EX_LAYERED |
@@ -55,7 +60,12 @@ namespace TaskbarSnow
 
         public void ApplyConfig(AppConfig config)
         {
-            _engine.Configure(config.Intensity, config.DriftSize);
+            bool placementChanged = (_placement != config.Placement);
+            _placement = config.Placement;
+            _engine.Configure(config);
+
+            if (placementChanged)
+                SyncBoundsAndBuffer(true);
         }
 
         public void ClearDrifts()
@@ -88,9 +98,9 @@ namespace TaskbarSnow
                 return;
             }
 
+            // Checked every tick (~1 us) so any dynamic taskbar resize, DPI change, or auto-hide is tracked instantly
             if (!SyncBoundsAndBuffer(false))
             {
-                // Taskbar is auto-hidden or collapsed
                 SetHidden();
                 return;
             }
@@ -100,20 +110,19 @@ namespace TaskbarSnow
             float localCursorY = 0f;
             if (mouseBreeze && hasCursor)
             {
-                if (cursorPt.X >= _lastRect.Left && cursorPt.X < _lastRect.Right &&
-                    cursorPt.Y >= _lastRect.Top && cursorPt.Y < _lastRect.Bottom)
+                if (cursorPt.X >= _lastOverlayRect.Left && cursorPt.X < _lastOverlayRect.Right &&
+                    cursorPt.Y >= _lastOverlayRect.Top && cursorPt.Y < _lastOverlayRect.Bottom)
                 {
                     cursorInside = true;
-                    localCursorX = cursorPt.X - _lastRect.Left;
-                    localCursorY = cursorPt.Y - _lastRect.Top;
+                    localCursorX = cursorPt.X - _lastOverlayRect.Left;
+                    localCursorY = cursorPt.Y - _lastOverlayRect.Top;
                 }
             }
 
             _engine.Update(dt, mouseBreeze, cursorInside, localCursorX, localCursorY);
             _engine.Render(_dibBits);
 
-            // Push premultiplied ARGB DIB to layered window
-            NativeMethods.POINT ptDst = new NativeMethods.POINT(_lastRect.Left, _lastRect.Top);
+            NativeMethods.POINT ptDst = new NativeMethods.POINT(_lastOverlayRect.Left, _lastOverlayRect.Top);
             NativeMethods.SIZE size = new NativeMethods.SIZE(_bufferWidth, _bufferHeight);
             NativeMethods.POINT ptSrc = new NativeMethods.POINT(0, 0);
             NativeMethods.BLENDFUNCTION blend = new NativeMethods.BLENDFUNCTION();
@@ -130,16 +139,15 @@ namespace TaskbarSnow
             {
                 NativeMethods.SetWindowPos(
                     _overlayHwnd, NativeMethods.HWND_TOPMOST,
-                    _lastRect.Left, _lastRect.Top, _bufferWidth, _bufferHeight,
+                    _lastOverlayRect.Left, _lastOverlayRect.Top, _bufferWidth, _bufferHeight,
                     NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
                 _visible = true;
                 _zOrderTickCounter = 0;
             }
             else
             {
-                // Periodically re-assert topmost above taskbar (e.g., after Start menu / taskbar click)
                 _zOrderTickCounter++;
-                if (_zOrderTickCounter >= 18) // roughly every ~0.6s at 30 FPS
+                if (_zOrderTickCounter >= 18)
                 {
                     _zOrderTickCounter = 0;
                     NativeMethods.SetWindowPos(
@@ -155,16 +163,15 @@ namespace TaskbarSnow
             if (!NativeMethods.IsWindowVisible(_taskbarHwnd))
                 return false;
 
-            NativeMethods.RECT rect;
-            if (!NativeMethods.GetWindowRect(_taskbarHwnd, out rect))
+            NativeMethods.RECT tbRect;
+            if (!NativeMethods.GetWindowRect(_taskbarHwnd, out tbRect))
                 return false;
 
-            int w = rect.Width;
-            int h = rect.Height;
-            if (w <= 4 || h <= 4)
+            if (tbRect.Width <= 4 || tbRect.Height <= 4)
                 return false;
 
-            // Detect auto-hidden taskbar slid off the monitor edge
+            NativeMethods.RECT monRect = tbRect;
+            bool hasMonitor = false;
             IntPtr hMon = NativeMethods.MonitorFromWindow(_taskbarHwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
             if (hMon != IntPtr.Zero)
             {
@@ -172,34 +179,101 @@ namespace TaskbarSnow
                 mi.cbSize = (uint)Marshal.SizeOf(typeof(NativeMethods.MONITORINFO));
                 if (NativeMethods.GetMonitorInfoW(hMon, ref mi))
                 {
-                    int visLeft = Math.Max(rect.Left, mi.rcMonitor.Left);
-                    int visTop = Math.Max(rect.Top, mi.rcMonitor.Top);
-                    int visRight = Math.Min(rect.Right, mi.rcMonitor.Right);
-                    int visBottom = Math.Min(rect.Bottom, mi.rcMonitor.Bottom);
+                    monRect = mi.rcMonitor;
+                    hasMonitor = true;
+
+                    // Detect auto-hidden taskbar slid off the monitor edge
+                    int visLeft = Math.Max(tbRect.Left, monRect.Left);
+                    int visTop = Math.Max(tbRect.Top, monRect.Top);
+                    int visRight = Math.Min(tbRect.Right, monRect.Right);
+                    int visBottom = Math.Min(tbRect.Bottom, monRect.Bottom);
                     if ((visRight - visLeft) <= 4 || (visBottom - visTop) <= 4)
                         return false;
                 }
             }
 
-            if (force || !rect.EqualsRect(_lastRect))
-            {
-                _lastRect = rect;
-                if (w != _bufferWidth || h != _bufferHeight || _dibBitmap == IntPtr.Zero)
-                {
-                    RecreateDibBuffer(w, h);
-                    _engine.Resize(w, h);
-                }
+            if (!force && tbRect.EqualsRect(_lastTaskbarRect) && _dibBits != IntPtr.Zero)
+                return true;
 
-                if (_visible)
-                {
-                    NativeMethods.SetWindowPos(
-                        _overlayHwnd, NativeMethods.HWND_TOPMOST,
-                        rect.Left, rect.Top, w, h,
-                        NativeMethods.SWP_NOACTIVATE);
-                }
+            int refTaskbarHeight;
+            NativeMethods.RECT targetRect = ComputeOverlayRect(tbRect, monRect, hasMonitor, _placement, out refTaskbarHeight);
+            int w = targetRect.Width;
+            int h = targetRect.Height;
+            if (w <= 4 || h <= 4)
+                return false;
+
+            _lastTaskbarRect = tbRect;
+            bool rectChanged = force || !targetRect.EqualsRect(_lastOverlayRect);
+            _lastOverlayRect = targetRect;
+
+            if (w != _bufferWidth || h != _bufferHeight || _dibBitmap == IntPtr.Zero)
+            {
+                RecreateDibBuffer(w, h);
+                _engine.Resize(w, h, refTaskbarHeight);
+            }
+            else if (rectChanged)
+            {
+                _engine.Resize(w, h, refTaskbarHeight);
+            }
+
+            if (rectChanged && _visible)
+            {
+                NativeMethods.SetWindowPos(
+                    _overlayHwnd, NativeMethods.HWND_TOPMOST,
+                    targetRect.Left, targetRect.Top, w, h,
+                    NativeMethods.SWP_NOACTIVATE);
             }
 
             return _dibBits != IntPtr.Zero;
+        }
+
+        private static NativeMethods.RECT ComputeOverlayRect(
+            NativeMethods.RECT tbRect,
+            NativeMethods.RECT monRect,
+            bool hasMonitor,
+            SnowPlacement placement,
+            out int refTaskbarHeight)
+        {
+            bool isHorizontal = tbRect.Width >= tbRect.Height;
+            if (!isHorizontal)
+            {
+                // Vertical left/right taskbar (Windows 10)
+                refTaskbarHeight = Math.Max(36, Math.Min(tbRect.Width, 96));
+                return tbRect;
+            }
+
+            refTaskbarHeight = tbRect.Height;
+
+            if (placement == SnowPlacement.InTaskbar)
+                return tbRect;
+
+            // SnowPlacement.OnTaskbar: fall onto the TOP edge of a bottom taskbar
+            bool isTopEdge = hasMonitor && (tbRect.Top <= monRect.Top + 4);
+            if (isTopEdge)
+            {
+                // If taskbar is docked to top edge of screen, keep snow cleanly inside it
+                return tbRect;
+            }
+
+            int fallHeight = tbRect.Height * 2;
+            if (fallHeight < 64) fallHeight = 64;
+            if (fallHeight > 144) fallHeight = 144;
+            if (hasMonitor)
+            {
+                int maxAllowed = Math.Max(48, monRect.Height / 3);
+                if (fallHeight > maxAllowed) fallHeight = maxAllowed;
+            }
+
+            NativeMethods.RECT r = new NativeMethods.RECT();
+            r.Left = tbRect.Left;
+            r.Right = tbRect.Right;
+            // Overlap bottom 1px onto taskbar's upper border so snowdrifts rest seamlessly ON the taskbar
+            r.Bottom = tbRect.Top + 1;
+            r.Top = r.Bottom - fallHeight;
+            if (hasMonitor && r.Top < monRect.Top)
+                r.Top = monRect.Top;
+
+            return r;
         }
 
         private void RecreateDibBuffer(int width, int height)
@@ -215,7 +289,7 @@ namespace TaskbarSnow
                 NativeMethods.BITMAPINFO bmi = new NativeMethods.BITMAPINFO();
                 bmi.bmiHeader.biSize = (uint)Marshal.SizeOf(typeof(NativeMethods.BITMAPINFOHEADER));
                 bmi.bmiHeader.biWidth = width;
-                bmi.bmiHeader.biHeight = -height; // negative = top-down DIB
+                bmi.bmiHeader.biHeight = -height;
                 bmi.bmiHeader.biPlanes = 1;
                 bmi.bmiHeader.biBitCount = 32;
                 bmi.bmiHeader.biCompression = NativeMethods.BI_RGB;

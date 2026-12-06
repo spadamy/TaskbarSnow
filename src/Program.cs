@@ -23,7 +23,9 @@ namespace TaskbarSnow
 
         private IntPtr _controllerHwnd;
         private TrayManager _tray;
+        private SettingsWindow _settingsWindow;
         private uint _wmTaskbarCreated;
+        private uint _wmShowSettings;
 
         private long _qpcFreq;
         private long _lastQpc;
@@ -40,21 +42,54 @@ namespace TaskbarSnow
         {
             EnableDpiAwareness();
 
+            bool openSettings = false;
+            if (args != null)
+            {
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (string.Equals(args[i], "--settings", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(args[i], "/settings", StringComparison.OrdinalIgnoreCase))
+                        openSettings = true;
+                }
+            }
+
             bool createdNew;
             using (Mutex mutex = new Mutex(true, @"Local\TaskbarSnow_SingleInstance_v1", out createdNew))
             {
                 if (!createdNew)
+                {
+                    // If user launches TaskbarSnow.exe again while already running, open its Settings window!
+                    IntPtr existing = NativeMethods.FindWindowW(ControllerClassName, "TaskbarSnowController");
+                    if (existing != IntPtr.Zero)
+                    {
+                        uint msgShow = NativeMethods.RegisterWindowMessageW("TaskbarSnow_ShowSettings");
+                        if (msgShow != 0)
+                            PostShowSettings(existing, msgShow);
+                    }
                     return 0;
+                }
 
                 using (TaskbarSnowApp app = new TaskbarSnowApp())
                 {
                     if (!app.Initialize())
                         return 1;
 
+                    if (openSettings)
+                        app.OpenSettings();
+
                     app.RunMessageLoop();
                 }
             }
             return 0;
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        private static void PostShowSettings(IntPtr hwnd, uint msg)
+        {
+            PostMessageW(hwnd, msg, IntPtr.Zero, IntPtr.Zero);
         }
 
         private static void EnableDpiAwareness()
@@ -84,13 +119,13 @@ namespace TaskbarSnow
         private bool Initialize()
         {
             _wmTaskbarCreated = NativeMethods.RegisterWindowMessageW("TaskbarCreated");
+            _wmShowSettings = NativeMethods.RegisterWindowMessageW("TaskbarSnow_ShowSettings");
 
             if (!RegisterWindowClass(ControllerClassName, _controllerWndProc))
                 return false;
             if (!RegisterWindowClass(OverlayClassName, _overlayWndProc))
                 return false;
 
-            // Hidden top-level message window (receives WM_DISPLAYCHANGE, WM_POWERBROADCAST, WTS session notifications, tray events)
             _controllerHwnd = NativeMethods.CreateWindowExW(
                 NativeMethods.WS_EX_TOOLWINDOW,
                 ControllerClassName,
@@ -105,11 +140,18 @@ namespace TaskbarSnow
             NativeMethods.WTSRegisterSessionNotification(_controllerHwnd, NativeMethods.NOTIFY_FOR_THIS_SESSION);
 
             _tray = new TrayManager(_controllerHwnd);
+            _settingsWindow = new SettingsWindow(
+                _hInstance,
+                _config,
+                OnConfigChangedLive,
+                ClearAllDrifts,
+                TogglePause,
+                delegate { return _userPaused; });
+
             CheckBatteryStatus();
             RefreshTaskbarOverlays();
             UpdateFrameTimer();
 
-            // Low-frequency housekeeping timer (every 2 seconds): detects new/removed monitors, explorer restarts, power changes
             NativeMethods.SetTimer(_controllerHwnd, HousekeepTimerId, 2000, IntPtr.Zero);
             return true;
         }
@@ -134,6 +176,26 @@ namespace TaskbarSnow
             }
         }
 
+        private void OpenSettings()
+        {
+            if (_settingsWindow != null)
+                _settingsWindow.ShowAndFocus();
+        }
+
+        private void OnConfigChangedLive()
+        {
+            RefreshTaskbarOverlays();
+            for (int i = 0; i < _overlays.Count; i++)
+                _overlays[i].ApplyConfig(_config);
+            UpdateFrameTimer();
+        }
+
+        private void ClearAllDrifts()
+        {
+            for (int i = 0; i < _overlays.Count; i++)
+                _overlays[i].ClearDrifts();
+        }
+
         private IntPtr OverlayWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
         {
             return NativeMethods.DefWindowProcW(hWnd, msg, wParam, lParam);
@@ -145,6 +207,12 @@ namespace TaskbarSnow
             {
                 if (_tray != null) _tray.ReAddAfterExplorerRestart(_userPaused);
                 RefreshTaskbarOverlays();
+                return IntPtr.Zero;
+            }
+
+            if (_wmShowSettings != 0 && msg == _wmShowSettings)
+            {
+                OpenSettings();
                 return IntPtr.Zero;
             }
 
@@ -170,9 +238,9 @@ namespace TaskbarSnow
                         if (_tray != null) _tray.ShowContextMenu(_config, _userPaused);
                         return IntPtr.Zero;
                     }
-                    if (trayEvent == NativeMethods.WM_LBUTTONDBLCLK)
+                    if (trayEvent == NativeMethods.WM_LBUTTONUP || trayEvent == NativeMethods.WM_LBUTTONDBLCLK)
                     {
-                        TogglePause();
+                        OpenSettings();
                         return IntPtr.Zero;
                     }
                     break;
@@ -237,70 +305,62 @@ namespace TaskbarSnow
         {
             switch (cmdId)
             {
+                case TrayManager.CmdOpenSettings:
+                    OpenSettings();
+                    break;
+
                 case TrayManager.CmdTogglePause:
                     TogglePause();
                     break;
 
                 case TrayManager.CmdClearDrifts:
-                    for (int i = 0; i < _overlays.Count; i++)
-                        _overlays[i].ClearDrifts();
+                    ClearAllDrifts();
                     break;
 
-                case TrayManager.CmdIntensityLight:
-                    SetIntensity(SnowIntensity.Light);
-                    break;
-                case TrayManager.CmdIntensityNormal:
-                    SetIntensity(SnowIntensity.Normal);
-                    break;
-                case TrayManager.CmdIntensityBlizzard:
-                    SetIntensity(SnowIntensity.Blizzard);
-                    break;
-
-                case TrayManager.CmdDriftTiny:
-                    SetDriftSize(DriftSize.Tiny);
-                    break;
-                case TrayManager.CmdDriftSmall:
-                    SetDriftSize(DriftSize.Small);
-                    break;
-                case TrayManager.CmdDriftMedium:
-                    SetDriftSize(DriftSize.Medium);
-                    break;
-
-                case TrayManager.CmdFps20:
-                    _config.TargetFps = 20;
+                case TrayManager.CmdPlaceIn:
+                    _config.Placement = SnowPlacement.InTaskbar;
                     _config.Save();
-                    UpdateFrameTimer();
-                    break;
-                case TrayManager.CmdFps30:
-                    _config.TargetFps = 30;
-                    _config.Save();
-                    UpdateFrameTimer();
+                    OnConfigChangedLive();
+                    if (_settingsWindow != null) _settingsWindow.RefreshIfVisible();
                     break;
 
-                case TrayManager.CmdToggleMouseBreeze:
-                    _config.MouseBreeze = !_config.MouseBreeze;
+                case TrayManager.CmdPlaceOn:
+                    _config.Placement = SnowPlacement.OnTaskbar;
                     _config.Save();
+                    OnConfigChangedLive();
+                    if (_settingsWindow != null) _settingsWindow.RefreshIfVisible();
                     break;
 
-                case TrayManager.CmdToggleFullscreenPause:
-                    _config.PauseOnFullscreen = !_config.PauseOnFullscreen;
-                    _config.Save();
+                case TrayManager.CmdStyleSoft:
+                    SetStyle(SnowStyle.Soft);
                     break;
-
-                case TrayManager.CmdToggleMultiMonitor:
-                    _config.MultiMonitor = !_config.MultiMonitor;
-                    _config.Save();
-                    RefreshTaskbarOverlays();
+                case TrayManager.CmdStylePixel:
+                    SetStyle(SnowStyle.Pixel);
+                    break;
+                case TrayManager.CmdStyleCrystal:
+                    SetStyle(SnowStyle.Crystal);
+                    break;
+                case TrayManager.CmdStylePowder:
+                    SetStyle(SnowStyle.Powder);
                     break;
 
                 case TrayManager.CmdToggleStartup:
                     AppConfig.SetStartupEnabled(!AppConfig.IsStartupEnabled());
+                    if (_settingsWindow != null) _settingsWindow.RefreshIfVisible();
                     break;
 
                 case TrayManager.CmdExit:
                     NativeMethods.DestroyWindow(_controllerHwnd);
                     break;
             }
+        }
+
+        private void SetStyle(SnowStyle style)
+        {
+            _config.Style = style;
+            _config.Save();
+            OnConfigChangedLive();
+            if (_settingsWindow != null) _settingsWindow.RefreshIfVisible();
         }
 
         private void TogglePause()
@@ -313,24 +373,10 @@ namespace TaskbarSnow
 
             if (_tray != null)
                 _tray.AddOrUpdateIcon(_userPaused);
+            if (_settingsWindow != null)
+                _settingsWindow.RefreshIfVisible();
 
             UpdateFrameTimer();
-        }
-
-        private void SetIntensity(SnowIntensity intensity)
-        {
-            _config.Intensity = intensity;
-            _config.Save();
-            for (int i = 0; i < _overlays.Count; i++)
-                _overlays[i].ApplyConfig(_config);
-        }
-
-        private void SetDriftSize(DriftSize driftSize)
-        {
-            _config.DriftSize = driftSize;
-            _config.Save();
-            for (int i = 0; i < _overlays.Count; i++)
-                _overlays[i].ApplyConfig(_config);
         }
 
         private bool IsEffectivelyPaused()
@@ -352,12 +398,11 @@ namespace TaskbarSnow
                 return;
             }
 
-            // Automatically step down to 20 FPS on battery for extra power savings
             int effectiveFps = _config.TargetFps;
-            if (_onBattery && effectiveFps > 20)
+            if (_config.EcoOnBattery && _onBattery && effectiveFps > 20)
                 effectiveFps = 20;
 
-            uint intervalMs = (uint)(1000 / Math.Max(15, effectiveFps));
+            uint intervalMs = (uint)Math.Max(15, 1000 / Math.Max(15, effectiveFps));
             if (intervalMs != _activeFrameMs)
             {
                 NativeMethods.SetTimer(_controllerHwnd, FrameTimerId, intervalMs, IntPtr.Zero);
@@ -391,7 +436,6 @@ namespace TaskbarSnow
             float dt = (float)(now - _lastQpc) / (float)_qpcFreq;
             _lastQpc = now;
 
-            // Check fullscreen pause state once per tick (very cheap)
             IntPtr fullscreenMonitor = IntPtr.Zero;
             bool globalFullscreenBlock = false;
             if (_config.PauseOnFullscreen)
@@ -434,7 +478,6 @@ namespace TaskbarSnow
             IntPtr fg = NativeMethods.GetForegroundWindow();
             if (fg == IntPtr.Zero) return;
 
-            // Ignore desktop & shell windows
             _classNameBuf.Length = 0;
             int len = NativeMethods.GetClassNameW(fg, _classNameBuf, _classNameBuf.Capacity);
             if (len > 0)
@@ -471,7 +514,6 @@ namespace TaskbarSnow
         {
             List<IntPtr> currentTaskbars = FindTaskbars(_config.MultiMonitor);
 
-            // Remove overlays whose taskbar no longer exists or is no longer enabled
             for (int i = _overlays.Count - 1; i >= 0; i--)
             {
                 TaskbarOverlay ov = _overlays[i];
@@ -482,7 +524,6 @@ namespace TaskbarSnow
                 }
             }
 
-            // Create overlays for newly discovered taskbars
             for (int i = 0; i < currentTaskbars.Count; i++)
             {
                 IntPtr tbHwnd = currentTaskbars[i];
@@ -545,6 +586,12 @@ namespace TaskbarSnow
                 NativeMethods.KillTimer(_controllerHwnd, FrameTimerId);
                 NativeMethods.KillTimer(_controllerHwnd, HousekeepTimerId);
                 NativeMethods.WTSUnRegisterSessionNotification(_controllerHwnd);
+            }
+
+            if (_settingsWindow != null)
+            {
+                _settingsWindow.Dispose();
+                _settingsWindow = null;
             }
 
             for (int i = 0; i < _overlays.Count; i++)

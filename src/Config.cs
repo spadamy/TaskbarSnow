@@ -5,6 +5,28 @@ using Microsoft.Win32;
 
 namespace TaskbarSnow
 {
+    internal enum SnowStyle
+    {
+        Soft = 0,       // Smooth anti-aliased fluffy flakes
+        Pixel = 1,      // Crisp retro square pixel snow & stepped drifts
+        Crystal = 2,    // Tiny sparkling star/cross crystals
+        Powder = 3      // Fine dense drifting snow dust
+    }
+
+    internal enum SnowPlacement
+    {
+        InTaskbar = 0,  // Snow falls INSIDE the taskbar and piles on its bottom edge
+        OnTaskbar = 1   // Snow falls ONTO the taskbar from above and piles on its TOP edge
+    }
+
+    internal enum SnowIntensity
+    {
+        Light = 0,
+        Normal = 1,
+        Heavy = 2,
+        Blizzard = 3
+    }
+
     /// <summary>
     /// Lightweight INI-based configuration persistence and Windows Startup registry toggle.
     /// Zero external serialization libraries required.
@@ -14,9 +36,12 @@ namespace TaskbarSnow
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "TaskbarSnow";
 
+        public SnowStyle Style = SnowStyle.Soft;
+        public SnowPlacement Placement = SnowPlacement.InTaskbar;
         public SnowIntensity Intensity = SnowIntensity.Normal;
-        public DriftSize DriftSize = DriftSize.Small;
-        public int TargetFps = 30; // 20 = Ultra-Eco, 30 = Balanced
+        public int DriftThickness = 45;     // 0..100 % (0 = off, 45 = subtle tiny drifts, 100 = deep drifts)
+        public int TargetFps = 30;          // 15..60 FPS
+        public bool EcoOnBattery = true;
         public bool MouseBreeze = true;
         public bool PauseOnFullscreen = true;
         public bool MultiMonitor = true;
@@ -50,23 +75,47 @@ namespace TaskbarSnow
                     string key = line.Substring(0, eq).Trim();
                     string val = line.Substring(eq + 1).Trim();
 
-                    if (string.Equals(key, "Intensity", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(key, "Style", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (string.Equals(val, "Pixel", StringComparison.OrdinalIgnoreCase)) cfg.Style = SnowStyle.Pixel;
+                        else if (string.Equals(val, "Crystal", StringComparison.OrdinalIgnoreCase)) cfg.Style = SnowStyle.Crystal;
+                        else if (string.Equals(val, "Powder", StringComparison.OrdinalIgnoreCase)) cfg.Style = SnowStyle.Powder;
+                        else cfg.Style = SnowStyle.Soft;
+                    }
+                    else if (string.Equals(key, "Placement", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (string.Equals(val, "OnTaskbar", StringComparison.OrdinalIgnoreCase)) cfg.Placement = SnowPlacement.OnTaskbar;
+                        else cfg.Placement = SnowPlacement.InTaskbar;
+                    }
+                    else if (string.Equals(key, "Intensity", StringComparison.OrdinalIgnoreCase))
                     {
                         if (string.Equals(val, "Light", StringComparison.OrdinalIgnoreCase)) cfg.Intensity = SnowIntensity.Light;
+                        else if (string.Equals(val, "Heavy", StringComparison.OrdinalIgnoreCase)) cfg.Intensity = SnowIntensity.Heavy;
                         else if (string.Equals(val, "Blizzard", StringComparison.OrdinalIgnoreCase)) cfg.Intensity = SnowIntensity.Blizzard;
                         else cfg.Intensity = SnowIntensity.Normal;
                     }
+                    else if (string.Equals(key, "DriftThickness", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int thick;
+                        if (int.TryParse(val, out thick))
+                            cfg.DriftThickness = ClampInt(thick, 0, 100);
+                    }
                     else if (string.Equals(key, "DriftSize", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (string.Equals(val, "Tiny", StringComparison.OrdinalIgnoreCase)) cfg.DriftSize = DriftSize.Tiny;
-                        else if (string.Equals(val, "Medium", StringComparison.OrdinalIgnoreCase)) cfg.DriftSize = DriftSize.Medium;
-                        else cfg.DriftSize = DriftSize.Small;
+                        // Backward compatibility with v1.0.0 config.ini
+                        if (string.Equals(val, "Tiny", StringComparison.OrdinalIgnoreCase)) cfg.DriftThickness = 25;
+                        else if (string.Equals(val, "Medium", StringComparison.OrdinalIgnoreCase)) cfg.DriftThickness = 75;
+                        else cfg.DriftThickness = 45;
                     }
                     else if (string.Equals(key, "TargetFps", StringComparison.OrdinalIgnoreCase))
                     {
                         int fps;
-                        if (int.TryParse(val, out fps) && (fps == 20 || fps == 30))
-                            cfg.TargetFps = fps;
+                        if (int.TryParse(val, out fps))
+                            cfg.TargetFps = ClampInt(fps, 15, 60);
+                    }
+                    else if (string.Equals(key, "EcoOnBattery", StringComparison.OrdinalIgnoreCase))
+                    {
+                        cfg.EcoOnBattery = ParseBool(val, true);
                     }
                     else if (string.Equals(key, "MouseBreeze", StringComparison.OrdinalIgnoreCase))
                     {
@@ -100,9 +149,12 @@ namespace TaskbarSnow
 
                 string content =
                     "# TaskbarSnow Configuration\r\n" +
+                    "Style=" + Style.ToString() + "\r\n" +
+                    "Placement=" + Placement.ToString() + "\r\n" +
                     "Intensity=" + Intensity.ToString() + "\r\n" +
-                    "DriftSize=" + DriftSize.ToString() + "\r\n" +
+                    "DriftThickness=" + DriftThickness.ToString() + "\r\n" +
                     "TargetFps=" + TargetFps.ToString() + "\r\n" +
+                    "EcoOnBattery=" + (EcoOnBattery ? "1" : "0") + "\r\n" +
                     "MouseBreeze=" + (MouseBreeze ? "1" : "0") + "\r\n" +
                     "PauseOnFullscreen=" + (PauseOnFullscreen ? "1" : "0") + "\r\n" +
                     "MultiMonitor=" + (MultiMonitor ? "1" : "0") + "\r\n";
@@ -162,6 +214,11 @@ namespace TaskbarSnow
             {
                 // Ignore permission errors
             }
+        }
+
+        private static int ClampInt(int v, int min, int max)
+        {
+            return v < min ? min : (v > max ? max : v);
         }
 
         private static bool ParseBool(string val, bool defaultValue)

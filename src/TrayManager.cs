@@ -10,19 +10,15 @@ namespace TaskbarSnow
     internal sealed class TrayManager : IDisposable
     {
         // Menu Command IDs
+        public const int CmdOpenSettings = 1000;
         public const int CmdTogglePause = 1001;
         public const int CmdClearDrifts = 1002;
-        public const int CmdIntensityLight = 1010;
-        public const int CmdIntensityNormal = 1011;
-        public const int CmdIntensityBlizzard = 1012;
-        public const int CmdDriftTiny = 1020;
-        public const int CmdDriftSmall = 1021;
-        public const int CmdDriftMedium = 1022;
-        public const int CmdFps20 = 1030;
-        public const int CmdFps30 = 1031;
-        public const int CmdToggleMouseBreeze = 1040;
-        public const int CmdToggleFullscreenPause = 1041;
-        public const int CmdToggleMultiMonitor = 1042;
+        public const int CmdPlaceIn = 1005;
+        public const int CmdPlaceOn = 1006;
+        public const int CmdStyleSoft = 1010;
+        public const int CmdStylePixel = 1011;
+        public const int CmdStyleCrystal = 1012;
+        public const int CmdStylePowder = 1013;
         public const int CmdToggleStartup = 1050;
         public const int CmdExit = 1099;
 
@@ -51,16 +47,12 @@ namespace TaskbarSnow
             nid.uFlags = NativeMethods.NIF_MESSAGE | NativeMethods.NIF_ICON | NativeMethods.NIF_TIP;
             nid.uCallbackMessage = NativeMethods.WM_TRAYICON;
             nid.hIcon = _hIcon;
-            nid.szTip = paused ? "TaskbarSnow (Paused)" : "TaskbarSnow - Falling Snow";
+            nid.szTip = paused ? "TaskbarSnow (Pauza) - Kliknij dla ustawień" : "TaskbarSnow - Kliknij dla ustawień";
 
             if (!_added)
-            {
                 _added = NativeMethods.Shell_NotifyIconW(NativeMethods.NIM_ADD, ref nid);
-            }
             else
-            {
                 NativeMethods.Shell_NotifyIconW(NativeMethods.NIM_MODIFY, ref nid);
-            }
         }
 
         public void ReAddAfterExplorerRestart(bool paused)
@@ -74,50 +66,38 @@ namespace TaskbarSnow
             IntPtr hMenu = NativeMethods.CreatePopupMenu();
             if (hMenu == IntPtr.Zero) return;
 
-            IntPtr hIntensityMenu = NativeMethods.CreatePopupMenu();
-            IntPtr hDriftMenu = NativeMethods.CreatePopupMenu();
-            IntPtr hPerfMenu = NativeMethods.CreatePopupMenu();
+            IntPtr hPlaceMenu = NativeMethods.CreatePopupMenu();
+            IntPtr hStyleMenu = NativeMethods.CreatePopupMenu();
 
             try
             {
-                // Intensity submenu
-                AppendItem(hIntensityMenu, CmdIntensityLight, "Light", config.Intensity == SnowIntensity.Light);
-                AppendItem(hIntensityMenu, CmdIntensityNormal, "Normal", config.Intensity == SnowIntensity.Normal);
-                AppendItem(hIntensityMenu, CmdIntensityBlizzard, "Blizzard", config.Intensity == SnowIntensity.Blizzard);
+                AppendItem(hPlaceMenu, CmdPlaceIn, "W pasku (In Taskbar)", config.Placement == SnowPlacement.InTaskbar);
+                AppendItem(hPlaceMenu, CmdPlaceOn, "NA pasku (On Taskbar)", config.Placement == SnowPlacement.OnTaskbar);
 
-                // Drift height submenu
-                AppendItem(hDriftMenu, CmdDriftTiny, "Tiny (Subtle)", config.DriftSize == DriftSize.Tiny);
-                AppendItem(hDriftMenu, CmdDriftSmall, "Small (Default)", config.DriftSize == DriftSize.Small);
-                AppendItem(hDriftMenu, CmdDriftMedium, "Medium (Cozy)", config.DriftSize == DriftSize.Medium);
+                AppendItem(hStyleMenu, CmdStyleSoft, "Miękki (Soft)", config.Style == SnowStyle.Soft);
+                AppendItem(hStyleMenu, CmdStylePixel, "Piksel (Pixel)", config.Style == SnowStyle.Pixel);
+                AppendItem(hStyleMenu, CmdStyleCrystal, "Kryształ (Crystal)", config.Style == SnowStyle.Crystal);
+                AppendItem(hStyleMenu, CmdStylePowder, "Pyłek (Powder)", config.Style == SnowStyle.Powder);
 
-                // Performance submenu
-                AppendItem(hPerfMenu, CmdFps20, "20 FPS (Ultra-Eco)", config.TargetFps == 20);
-                AppendItem(hPerfMenu, CmdFps30, "30 FPS (Balanced)", config.TargetFps == 30);
-
-                // Main menu
-                AppendItem(hMenu, CmdTogglePause, userPaused ? "Resume Snow" : "Pause Snow", false);
-                AppendItem(hMenu, CmdClearDrifts, "Clear Snowdrifts", false);
+                AppendItem(hMenu, CmdOpenSettings, "Ustawienia...", false);
                 NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, null);
 
-                NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hIntensityMenu.ToInt64(), "Snow Intensity");
-                NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hDriftMenu.ToInt64(), "Snowdrift Height");
-                NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hPerfMenu.ToInt64(), "Performance Mode");
+                AppendItem(hMenu, CmdTogglePause, userPaused ? "Wznów śnieg" : "Pauza", false);
+                AppendItem(hMenu, CmdClearDrifts, "Wyczyść zaspy", false);
                 NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, null);
 
-                AppendItem(hMenu, CmdToggleMouseBreeze, "Cursor Breeze Effect", config.MouseBreeze);
-                AppendItem(hMenu, CmdToggleFullscreenPause, "Auto-Pause on Fullscreen", config.PauseOnFullscreen);
-                AppendItem(hMenu, CmdToggleMultiMonitor, "All Monitor Taskbars", config.MultiMonitor);
+                NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hPlaceMenu.ToInt64(), "Położenie śniegu");
+                NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hStyleMenu.ToInt64(), "Styl śniegu");
                 NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, null);
 
-                AppendItem(hMenu, CmdToggleStartup, "Start with Windows", AppConfig.IsStartupEnabled());
+                AppendItem(hMenu, CmdToggleStartup, "Uruchamiaj z Windows", AppConfig.IsStartupEnabled());
                 NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, null);
 
-                AppendItem(hMenu, CmdExit, "Exit TaskbarSnow", false);
+                AppendItem(hMenu, CmdExit, "Zakończ TaskbarSnow", false);
 
                 NativeMethods.POINT pt;
                 NativeMethods.GetCursorPos(out pt);
 
-                // Required by Win32 so menu dismisses cleanly when clicking outside
                 NativeMethods.SetForegroundWindow(_ownerHwnd);
                 NativeMethods.TrackPopupMenu(
                     hMenu,
@@ -126,7 +106,6 @@ namespace TaskbarSnow
             }
             finally
             {
-                // DestroyMenu recursively frees attached submenus
                 NativeMethods.DestroyMenu(hMenu);
             }
         }

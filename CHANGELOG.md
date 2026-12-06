@@ -2,6 +2,17 @@
 
 All notable changes to **TaskbarSnow** are documented in this file.
 
+## [1.1.0] - 2026-12-06
+
+### Added
+- Raw, sharp-edged native Win32 **Settings Window** (zero rounded corners — explicitly disables Windows 11 DWM corner rounding via `DWMWCP_DONOTROUND`, double-buffered GDI, zero UI frameworks).
+- **4 Snow Styles**: `Soft` (anti-aliased fluffy), `Pixel` (retro square pixels & stepped drifts), `Crystal` (sparkling star crystals), and `Powder` (fine fast-drifting winter dust).
+- **Snow Placement Mode**: switch live between **In Taskbar** (`W pasku`, snow falls inside taskbar) and **On Taskbar** (`NA pasku`, snow falls from above onto the taskbar's top edge).
+- **Continuous Drift Thickness slider** (`0% – 100%`, including `0%` to disable drifts) dynamically scaled to the current taskbar height.
+- **Smoothness / FPS slider** (`15 – 60 FPS`) with live CPU/power mode feedback and optional 20 FPS battery-eco toggle.
+- **Dynamic Taskbar Resize Tracking**: automatically rescales overlay buffer, flakes, and existing snowdrifts smoothly whenever the taskbar grows, shrinks, changes DPI, or moves.
+- Clicking the tray icon (or launching `TaskbarSnow.exe` while already running) opens the Settings window immediately.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added

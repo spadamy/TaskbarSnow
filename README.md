@@ -3,7 +3,7 @@
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-None-brightgreen)](#why-so-lightweight)
-[![Size](https://img.shields.io/badge/Binary-~57%20KB-informational)](#performance-benchmarks)
+[![Size](https://img.shields.io/badge/Binary-~75%20KB-informational)](#performance-benchmarks)
 
 > 🌐 **Language:** **English** | [Polski (README.pl.md)](README.pl.md)
 
@@ -15,18 +15,27 @@
 
 ## Features
 
-- **Gentle Multi-Depth Falling Snow** — 3 parallax layers of softly anti-aliased snowflakes with subtle wind gusts, smooth sinusoidal sway, and graceful top-edge fade-in.
-- **Tiny Organic Snowdrifts** — Landed flakes accumulate with Gaussian smoothing and angle-of-repose slope relaxation, forming cozy mini snowdrifts that stay cleanly below your taskbar icons. Looks crisp on both **Dark Mode** and **Light Mode** taskbars.
+- **4 Visual Snow Styles** — Switch live between **Soft** (smooth anti-aliased flakes), **Pixel** (crisp retro pixel flakes & stepped drifts), **Crystal** (twinkling snow stars), and **Powder** (fine fast-drifting snow dust).
+- **In Taskbar or On Taskbar Placement** — Choose whether snow falls **inside** the taskbar (accumulating along its bottom edge) or **onto** the taskbar from above (accumulating along its top edge).
+- **Dynamic Taskbar Size Tracking** — Automatically adapts and rescales snowdrifts smoothly whenever your taskbar grows, shrinks, changes DPI, or switches between compact/multi-row sizes.
+- **Raw Sharp-Edged Settings Window** — Pure native Win32 settings UI with zero rounded corners (`DWMWCP_DONOTROUND` on Windows 11), continuous sliders for **Drift Thickness (0–100%)** and **Smoothness (15–60 FPS)**, and instant live preview.
 - **100% Click-Through & Non-Intrusive** — Uses `WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`. Never steals focus, never blocks clicks, hovers, or drag-and-drop, and never shows up in `Alt+Tab`.
 - **Optional Cursor Breeze** — Moving your mouse across the taskbar gently swirls nearby snowflakes and puffs a tiny bit of snow off the drifts.
 - **Smart Power & Context Awareness**:
   - Automatically pauses and hides during fullscreen apps, games, or videos.
   - Automatically pauses on lock screen (`Win+L`) and system sleep/suspend.
   - Automatically hides when the taskbar is auto-hidden off-screen.
-  - Automatically steps down to 20 FPS on laptop battery power.
+  - Optional automatic step-down to 20 FPS on laptop battery power.
   - Automatically recovers if `explorer.exe` restarts.
 - **Multi-Monitor & HiDPI Ready** — Supports primary (`Shell_TrayWnd`) and secondary (`Shell_SecondaryTrayWnd`) taskbars with Per-Monitor DPI Awareness V2.
-- **Clean Native System Tray Menu** — No bloated settings windows; everything is right in a crisp native Win32 tray menu, with settings saved to `%APPDATA%\TaskbarSnow\config.ini`.
+
+### Raw Settings UI
+
+Click the snowflake tray icon (or run `TaskbarSnow.exe` again while running) to open the raw, sharp-edged settings window:
+
+<p align="center">
+  <img src="assets/settings-preview.png" alt="TaskbarSnow Raw Settings Window" width="380" />
+</p>
 
 ---
 
@@ -34,13 +43,12 @@
 
 Because TaskbarSnow renders **only** the narrow taskbar strip (e.g., `1920 × 48` = 92,160 pixels instead of a full 2M+ pixel screen) using raw Win32 `CreateDIBSection` + `UpdateLayeredWindow` with **zero per-frame heap allocations**, its footprint is tiny:
 
-| Metric (1920 × 48 Taskbar, Normal Intensity) | Measured Result |
+| Metric (1920 × 48 In-Taskbar / 1920 × 96 On-Taskbar) | Measured Result |
 | --- | --- |
-| Executable size (`TaskbarSnow.exe`) | **~57 KB** (single file, with embedded icon) |
-| Avg frame time (`Update` + `Render`, 2,400 frames) | **0.11 ms** (~112 µs per frame) |
-| CPU usage @ 30 FPS (single-core / 8-core total) | **~0.34% / ~0.04%** |
-| CPU usage @ 20 FPS Ultra-Eco (single-core / 8-core total) | **~0.22% / ~0.03%** |
-| GC Gen0 collections (over 2,400 frames) | **0** |
+| Executable size (`TaskbarSnow.exe`) | **~75 KB** (single file, embedded icon & raw UI) |
+| Avg frame time (`Update` + `Render`, Soft / Pixel) | **0.11–0.18 ms** / **0.07 ms** per frame |
+| CPU usage @ 30 FPS (single-core / 8-core total) | **~0.34–0.53% / ~0.04–0.07%** |
+| GC Gen0 collections during rendering | **0** |
 | Managed heap allocation per frame | **0 bytes** |
 | Memory usage (Private Bytes) | **~10 MB** (pure Win32 + `mscorlib`, no WPF/WinForms) |
 
@@ -103,7 +111,8 @@ TaskbarSnow/
 │   ├── Program.cs          # Entry point, single-instance mutex, Win32 message loop & power/fullscreen guards
 │   ├── NativeMethods.cs    # Win32 P/Invoke definitions
 │   ├── SnowEngine.cs       # Zero-allocation snow physics, Gaussian drift accumulation & ARGB32 renderer
-│   ├── TaskbarOverlay.cs   # Per-taskbar layered click-through window & DIB buffer manager
+│   ├── TaskbarOverlay.cs   # Per-taskbar layered click-through window & dynamic resize tracker
+│   ├── SettingsWindow.cs   # Raw sharp-edged native Win32 settings UI (DWMWCP_DONOTROUND)
 │   ├── TrayManager.cs      # Native Win32 system tray icon & context menu
 │   ├── Config.cs           # Lightweight INI config persistence & Windows Startup toggle
 │   ├── AppIcon.cs          # Procedural crisp snowflake HICON generator

@@ -3,7 +3,7 @@
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#wymagania)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Zale%C5%BCno%C5%9Bci-Brak-brightgreen)](#dlaczego-tak-ma%C5%82o-obci%C4%85%C5%BCa-komputer)
-[![Size](https://img.shields.io/badge/Plik%20EXE-~57%20KB-informational)](#wydajno%C5%9B%C4%87-i-obci%C4%85%C5%BCenie)
+[![Size](https://img.shields.io/badge/Plik%20EXE-~75%20KB-informational)](#wydajno%C5%9B%C4%87-i-obci%C4%85%C5%BCenie)
 
 > 🌐 **Język:** [English (README.md)](README.md) | **Polski**
 
@@ -15,18 +15,25 @@
 
 ## Funkcje
 
-- **Delikatnie padający śnieg w 3 planach głębi** — wygładzone (anti-aliased) płatki śniegu z łagodnym powiewem wiatru, płynnym kołysaniem i miękkim pojawianiem się przy górnej krawędzi paska zadań.
-- **Malutkie zaspy śnieżne** — opadające płatki odkładają się z wygładzaniem Gaussa i naturalnym osypywaniem zboczy, tworząc przytulne, niskie zaspki, które nie zasłaniają ikon na pasku. Świetnie wyglądają zarówno na **ciemnym**, jak i **jasnym** motywie Windows.
+- **4 style śniegu** — przełączane na żywo: **Miękki** (puszyste wygładzone płatki), **Piksel** (ostre kwadratowe piksele i schodkowe zaspy retro), **Kryształ** (błyszczące gwiazdki) oraz **Pyłek** (drobny, szybki kurz śnieżny).
+- **Położenie: W pasku lub NA pasku** — wybierz, czy śnieg ma padać **wewnątrz paska zadań** (zaspy na dole paska), czy **spadać z góry NA pasek** (zaspy układające się na górnej krawędzi paska).
+- **Dynamiczne dopasowanie do rozmiaru paska** — nakładka, płatki i zaspy płynnie skalują się zawsze, gdy pasek zadań zmieni wysokość (większy/mniejszy, zmiana DPI, wiele wierszy).
+- **Surowe okno ustawień bez zaokrągleń** — natywne okno Win32 o ostrych krawędziach (z wyłączonym zaokrąglaniem rogów Windows 11 `DWMWCP_DONOTROUND`), z suwakami **Grubości zasp (0–100%)** oraz **Płynności (15–60 FPS)** i podglądem na żywo.
 - **W 100% klikalny przez spód (click-through)** — okno warstwowe Win32 (`WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`) nigdy nie przechwytuje kliknięć ani fokusu i nie pojawia się w `Alt+Tab`.
-- **Opcjonalny podmuch kursora** — ruch myszką po pasku zadań delikatnie zawirowuje pobliskie płatki i lekko zdmuchuje śnieg z zasp.
+- **Opcjonalny podmuch kursora** — ruch myszką delikatnie zawirowuje pobliskie płatki i lekko zdmuchuje śnieg z zasp.
 - **Inteligentne oszczędzanie zasobów**:
-  - Automatycznie wstrzymuje się i chowa podczas gier, filmów i aplikacji pełnoekranowych.
-  - Automatycznie wstrzymuje się po zablokowaniu ekranu (`Win+L`) lub uśpieniu komputera.
-  - Automatycznie chowa się, gdy pasek zadań ma włączone autoukrywanie.
-  - Na baterii laptopa automatycznie przechodzi w tryb 20 FPS.
-  - Automatycznie odtwarza nakładkę po restarcie `explorer.exe`.
-- **Obsługa wielu monitorów i HiDPI** — działa na głównym (`Shell_TrayWnd`) i dodatkowych (`Shell_SecondaryTrayWnd`) paskach zadań z pełną obsługą Per-Monitor DPI V2.
-- **Lekka ikona w zasobniku systemowym (System Tray)** — szybkie menu kontekstowe pod prawym przyciskiem myszy, zapis konfiguracji w `%APPDATA%\TaskbarSnow\config.ini`.
+  - Automatyczna pauza w aplikacjach/grach pełnoekranowych, po blokadzie ekranu (`Win+L`), uśpieniu i przy autoukrywaniu paska.
+  - Opcjonalne automatyczne zejście do 20 FPS na baterii laptopa.
+  - Automatyczne odtwarzanie po restarcie `explorer.exe`.
+- **Obsługa wielu monitorów i HiDPI** — główny (`Shell_TrayWnd`) i dodatkowe (`Shell_SecondaryTrayWnd`) paski zadań z obsługą Per-Monitor DPI V2.
+
+### Surowe okno ustawień
+
+Kliknij lewym przyciskiem ikonę płatka w zasobniku (lub uruchom ponownie `TaskbarSnow.exe`), aby otworzyć ustawienia:
+
+<p align="center">
+  <img src="assets/settings-preview.png" alt="Surowe okno ustawień TaskbarSnow" width="380" />
+</p>
 
 ---
 
@@ -34,13 +41,12 @@
 
 Program rysuje **wyłącznie** wąski pasek o wymiarach paska zadań (np. `1920 × 48` pikseli zamiast całego ekranu), zapisując piksele bezpośrednio do bufora Win32 `CreateDIBSection` + `UpdateLayeredWindow` przy **zerowych alokacjach pamięci w trakcie animacji**:
 
-| Parametr (pasek 1920 × 48, tryb Normal) | Zmierzony wynik |
+| Parametr (1920 × 48 W pasku / 1920 × 96 NA pasku) | Zmierzony wynik |
 | --- | --- |
-| Rozmiar pliku `TaskbarSnow.exe` | **~57 KB** (pojedynczy plik z ikoną) |
-| Średni czas generowania klatki (`Update` + `Render`) | **0,11 ms** (~112 µs na klatkę) |
-| Zużycie CPU przy 30 FPS (1 rdzeń / 8-rdzeniowy CPU) | **~0,34% / ~0,04%** |
-| Zużycie CPU przy 20 FPS Ultra-Eco (1 rdzeń / 8 rdzeni) | **~0,22% / ~0,03%** |
-| Cykle Garbage Collectora (przez 2400 klatek) | **0** |
+| Rozmiar pliku `TaskbarSnow.exe` | **~75 KB** (pojedynczy plik z ikoną i surowym UI) |
+| Średni czas generowania klatki (`Soft` / `Pixel`) | **0,11–0,18 ms** / **0,07 ms** na klatkę |
+| Zużycie CPU przy 30 FPS (1 rdzeń / 8 rdzeni) | **~0,34–0,53% / ~0,04–0,07%** |
+| Cykle Garbage Collectora w trakcie animacji | **0** |
 | Alokacje pamięci na klatkę | **0 bajtów** |
 | Zużycie pamięci RAM (Private Bytes) | **~10 MB** (czyste Win32, bez WPF/WinForms) |
 
