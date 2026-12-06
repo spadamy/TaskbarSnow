@@ -42,13 +42,13 @@ All notable changes to **TaskbarSnow** are documented in this file.
 
 ### Added
 - Built-in **12-language localization** (`PL`, `EN`, `RU`, `UK`, `DE`, `FR`, `ES`, `PT`, `ZH-CN`, `ZH-TW`, `JA`, `HI`) with automatic Windows UI language detection on first launch.
-- Raw 6×2 ISO language grid in the Settings window + Language submenu in the System Tray menu, switching UI text, window title, and tray menu live.
+- Compact 6×2 ISO language grid in the Settings window + Language submenu in the System Tray menu, switching UI text, window title, and tray menu live.
 - Script-aware Windows GDI font selection (`Consolas`, `Microsoft YaHei UI`, `Microsoft JhengHei UI`, `Yu Gothic UI`, `Nirmala UI`) and UTF-8 compilation (`/codepage:65001`).
 
 ## [1.1.0] - 2026-12-06
 
 ### Added
-- Raw, sharp-edged native Win32 **Settings Window** (zero rounded corners — explicitly disables Windows 11 DWM corner rounding via `DWMWCP_DONOTROUND`, double-buffered GDI, zero UI frameworks).
+- Sharp-edged native Win32 **Settings Window** (zero rounded corners — explicitly disables Windows 11 DWM corner rounding via `DWMWCP_DONOTROUND`, double-buffered GDI, zero UI frameworks).
 - **4 Snow Styles**: `Soft` (anti-aliased fluffy), `Pixel` (retro square pixels & stepped drifts), `Crystal` (sparkling star crystals), and `Powder` (fine fast-drifting winter dust).
 - **Snow Placement Mode**: switch live between **In Taskbar** (`W pasku`, snow falls inside taskbar) and **On Taskbar** (`NA pasku`, snow falls from above onto the taskbar's top edge).
 - **Continuous Drift Thickness slider** (`0% – 100%`, including `0%` to disable drifts) dynamically scaled to the current taskbar height.

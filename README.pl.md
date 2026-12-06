@@ -22,7 +22,7 @@
 - **Położenie: W pasku lub NA pasku** — wybierz, czy śnieg ma padać **wewnątrz paska zadań** (zaspy na dole paska), czy **spadać z góry NA pasek** (zaspy układające się na górnej krawędzi paska).
 - **Dynamiczne dopasowanie do rozmiaru paska** — nakładka, płatki i zaspy płynnie skalują się zawsze, gdy pasek zadań zmieni wysokość (większy/mniejszy, zmiana DPI, wiele wierszy).
 - **12 wbudowanych języków** — automatyczne wykrywanie języka systemu oraz przełączanie na żywo: **Polski, Angielski, Rosyjski, Ukraiński, Niemiecki, Francuski, Hiszpański, Portugalski, Chiński (uproszczony), Tajwański (chiński tradycyjny), Japoński oraz Indyjski (Hindi)**.
-- **Surowe okno ustawień bez zaokrągleń** — natywne okno Win32 o ostrych krawędziach (z wyłączonym zaokrąglaniem rogów Windows 11 `DWMWCP_DONOTROUND`), z suwakami **Grubości zasp (0–100%)**, **Wysokości opadu (Auto – 100% pełny ekran)** oraz **Płynności (15–60 FPS)** i podglądem na żywo.
+- **Minimalistyczne okno ustawień bez zaokrągleń** — natywne okno Win32 o ostrych krawędziach (z wyłączonym zaokrąglaniem rogów Windows 11 `DWMWCP_DONOTROUND`), z suwakami **Grubości zasp (0–100%)**, **Wysokości opadu (Auto – 100% pełny ekran)**, **Zamrożenia paska (0–100%)** oraz **Płynności (10–120 FPS)** i podglądem na żywo.
 - **W 100% klikalny przez spód (click-through)** — okno warstwowe Win32 (`WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`) nigdy nie przechwytuje kliknięć ani fokusu i nie pojawia się w `Alt+Tab`.
 - **Opcjonalny podmuch kursora** — ruch myszką delikatnie zawirowuje pobliskie płatki i lekko zdmuchuje śnieg z zasp.
 - **Inteligentne oszczędzanie zasobów**:
@@ -43,12 +43,12 @@ Proceduralny szron i gałązki lodu renderowane raz na statycznej warstwie (przy
 
 ![Efekt zamrożenia paska zadań w TaskbarSnow](assets/frost-preview.png)
 
-### Surowe okno ustawień
+### Okno ustawień
 
 Kliknij lewym przyciskiem ikonę płatka w zasobniku (lub uruchom ponownie `TaskbarSnow.exe`), aby otworzyć ustawienia:
 
 <p align="center">
-  <img src="assets/settings-preview.png" alt="Surowe okno ustawień TaskbarSnow" width="380" />
+  <img src="assets/settings-preview.png" alt="Okno ustawień TaskbarSnow" width="380" />
 </p>
 
 ---

@@ -22,7 +22,7 @@
 - **In Taskbar or On Taskbar Placement** — Choose whether snow falls **inside** the taskbar (accumulating along its bottom edge) or **onto** the taskbar from above (accumulating along its top edge).
 - **Dynamic Taskbar Size Tracking** — Automatically adapts and rescales snowdrifts smoothly whenever your taskbar grows, shrinks, changes DPI, or switches between compact/multi-row sizes.
 - **12 Built-In Languages** — Instant live switching (with automatic Windows locale detection) across **Polish, English, Russian, Ukrainian, German, French, Spanish, Portuguese, Chinese (Simplified), Taiwanese (Traditional Chinese), Japanese, and Hindi**.
-- **Raw Sharp-Edged Settings Window** — Pure native Win32 settings UI with zero rounded corners (`DWMWCP_DONOTROUND` on Windows 11), continuous sliders for **Drift Thickness (0–100%)**, **Fall Height (Auto – 100% Full Screen)**, and **Smoothness (15–60 FPS)**, with instant live preview.
+- **Sharp-Edged Minimalist Settings Window** — Pure native Win32 settings UI with zero rounded corners (`DWMWCP_DONOTROUND` on Windows 11), continuous sliders for **Drift Thickness (0–100%)**, **Fall Height (Auto – 100% Full Screen)**, **Taskbar Frost (0–100%)**, and **Smoothness (10–120 FPS)**, with instant live preview.
 - **100% Click-Through & Non-Intrusive** — Uses `WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`. Never steals focus, never blocks clicks, hovers, or drag-and-drop, and never shows up in `Alt+Tab`.
 - **Optional Cursor Breeze** — Moving your mouse across the taskbar gently swirls nearby snowflakes and puffs a tiny bit of snow off the drifts.
 - **Smart Power & Context Awareness**:
@@ -45,19 +45,19 @@ Procedural frost crystals & dendrites rendered once onto a static zero-CPU layer
 
 ![TaskbarSnow Frozen Taskbar Effect](assets/frost-preview.png)
 
-### Raw Settings UI
+### Settings Window
 
-Click the snowflake tray icon (or run `TaskbarSnow.exe` again while running) to open the raw, sharp-edged settings window:
+Click the snowflake tray icon (or run `TaskbarSnow.exe` again while running) to open the minimalist sharp-edged settings window:
 
 <p align="center">
-  <img src="assets/settings-preview.png" alt="TaskbarSnow Raw Settings Window" width="380" />
+  <img src="assets/settings-preview.png" alt="TaskbarSnow Settings Window" width="380" />
 </p>
 
 ---
 
 ## Performance Benchmarks
 
-Because TaskbarSnow renders **only** the narrow taskbar strip (e.g., `1920 × 48` = 92,160 pixels instead of a full 2M+ pixel screen) using raw Win32 `CreateDIBSection` + `UpdateLayeredWindow` with **zero per-frame heap allocations**, its footprint is tiny:
+Because TaskbarSnow renders **only** the narrow taskbar strip (e.g., `1920 × 48` = 92,160 pixels instead of a full 2M+ pixel screen) using direct Win32 `CreateDIBSection` + `UpdateLayeredWindow` with **zero per-frame heap allocations**, its footprint is tiny:
 
 | Metric (1920 × 48 In-Taskbar / 1920 × 96 On-Taskbar) | Measured Result |
 | --- | --- |
@@ -135,7 +135,7 @@ TaskbarSnow/
 │   ├── FrostRenderer.cs    # Procedural frozen-glass edge frost, ice grain & dendritic branches (0% anim CPU)
 │   ├── LightsEngine.cs     # Festive draped Christmas lights garland with breathing glow & star-flash sparkles
 │   ├── TaskbarOverlay.cs   # Per-taskbar layered click-through window & dynamic resize tracker
-│   ├── SettingsWindow.cs   # Raw sharp-edged native Win32 settings UI (DWMWCP_DONOTROUND)
+│   ├── SettingsWindow.cs   # Minimalist sharp-edged native Win32 settings UI (DWMWCP_DONOTROUND)
 │   ├── TrayManager.cs      # Native Win32 system tray icon & context menu
 │   ├── Localization.cs     # Built-in 12-language UI tables & OS language auto-detection
 │   ├── Config.cs           # Lightweight INI config persistence & Windows Startup toggle
@@ -147,7 +147,7 @@ TaskbarSnow/
 │   ├── preview.png         # Real SnowEngine render preview (Dark & Light taskbar)
 │   ├── lights-preview.png  # Christmas lights 4-palette wide-glow preview
 │   ├── frost-preview.png   # Procedural taskbar frost preview
-│   └── settings-preview.png# Raw sharp-edged Settings UI preview
+│   └── settings-preview.png# Settings UI preview
 ├── .github/workflows/
 │   └── build.yml           # Automated Windows CI build & tagged GitHub Releases
 ├── SECURITY.md             # Security architecture & vulnerability reporting policy
