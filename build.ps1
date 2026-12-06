@@ -23,6 +23,7 @@ $argsList = @(
     '/optimize+',
     '/unsafe',
     '/debug-',
+    '/codepage:65001',
     "/win32manifest:$manifest",
     "/out:$outExe"
 )
@@ -35,6 +36,7 @@ $sources = @(
     'src\AssemblyInfo.cs',
     'src\NativeMethods.cs',
     'src\AppIcon.cs',
+    'src\Localization.cs',
     'src\Config.cs',
     'src\SnowEngine.cs',
     'src\TaskbarOverlay.cs',

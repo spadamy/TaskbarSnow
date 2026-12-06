@@ -22,12 +22,14 @@ echo Building TaskbarSnow.exe ...
     /optimize+ ^
     /unsafe ^
     /debug- ^
+    /codepage:65001 ^
     /win32manifest:src\app.manifest ^
     %ICON_FLAG% ^
     /out:dist\TaskbarSnow.exe ^
     src\AssemblyInfo.cs ^
     src\NativeMethods.cs ^
     src\AppIcon.cs ^
+    src\Localization.cs ^
     src\Config.cs ^
     src\SnowEngine.cs ^
     src\TaskbarOverlay.cs ^

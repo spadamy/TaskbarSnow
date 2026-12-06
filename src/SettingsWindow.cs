@@ -5,13 +5,14 @@ namespace TaskbarSnow
 {
     /// <summary>
     /// Raw, sharp-edged native Win32 settings window with zero rounded corners
-    /// (explicitly disables Windows 11 DWM corner rounding) and zero UI framework dependencies.
+    /// (explicitly disables Windows 11 DWM corner rounding), 12-language support,
+    /// and zero UI framework dependencies.
     /// </summary>
     internal sealed class SettingsWindow : IDisposable
     {
         private const string WindowClassName = "TaskbarSnow_RawSettingsWnd";
-        private const int BaseClientWidth = 440;
-        private const int BaseClientHeight = 528;
+        private const int BaseClientWidth = 468;
+        private const int BaseClientHeight = 604;
 
         // Raw monochrome palette (COLORREF = 0x00BBGGRR)
         private const uint ColBg = 0x00121212;
@@ -44,6 +45,10 @@ namespace TaskbarSnow
         private IntPtr _hFontTitle;
         private IntPtr _hFontLabel;
         private IntPtr _hFontBody;
+        private IntPtr _hFontMono;
+        private IntPtr _hFontMonoBold;
+        private string _activeFontFace;
+        private int _activeFontAdjust;
         private IntPtr _hCursorArrow;
         private IntPtr _hCursorHand;
 
@@ -54,19 +59,19 @@ namespace TaskbarSnow
         private bool _classRegistered;
         private bool _disposed;
 
-        // Hit-test rectangles (recomputed on layout)
         private struct ControlRect
         {
             public int Id;
             public NativeMethods.RECT Rect;
         }
 
-        private readonly ControlRect[] _hitRects = new ControlRect[24];
+        private readonly ControlRect[] _hitRects = new ControlRect[48];
         private int _hitCount;
         private NativeMethods.RECT _rcDriftSlider;
         private NativeMethods.RECT _rcFpsSlider;
 
         // Control IDs
+        private const int IdLangBase = 100; // 100..111 (12 languages)
         private const int IdPlaceIn = 1;
         private const int IdPlaceOn = 2;
         private const int IdStyleSoft = 10;
@@ -117,6 +122,7 @@ namespace TaskbarSnow
             if (_hwnd == IntPtr.Zero)
                 return;
 
+            SyncWindowTitle();
             NativeMethods.ShowWindow(_hwnd, NativeMethods.SW_SHOWNORMAL);
             NativeMethods.SetForegroundWindow(_hwnd);
             Invalidate();
@@ -124,8 +130,18 @@ namespace TaskbarSnow
 
         public void RefreshIfVisible()
         {
-            if (_hwnd != IntPtr.Zero && NativeMethods.IsWindowVisible(_hwnd))
-                Invalidate();
+            if (_hwnd != IntPtr.Zero)
+            {
+                SyncWindowTitle();
+                if (NativeMethods.IsWindowVisible(_hwnd))
+                    Invalidate();
+            }
+        }
+
+        private void SyncWindowTitle()
+        {
+            if (_hwnd != IntPtr.Zero)
+                NativeMethods.SetWindowTextW(_hwnd, Localization.Get(_config.Language).WindowTitle);
         }
 
         private void CreateSettingsWindow()
@@ -146,13 +162,12 @@ namespace TaskbarSnow
             }
 
             uint style = NativeMethods.WS_CAPTION | NativeMethods.WS_SYSMENU | NativeMethods.WS_MINIMIZEBOX | NativeMethods.WS_BORDER;
-            uint exStyle = 0;
+            LangStrings tr = Localization.Get(_config.Language);
 
-            // Create initially hidden to query per-monitor DPI and apply sharp Win11 DWM attributes
             _hwnd = NativeMethods.CreateWindowExW(
-                exStyle,
+                0,
                 WindowClassName,
-                "TASKBARSNOW // USTAWIENIA",
+                tr.WindowTitle,
                 style,
                 0, 0, BaseClientWidth, BaseClientHeight,
                 IntPtr.Zero, IntPtr.Zero, _hInstance, IntPtr.Zero);
@@ -168,7 +183,6 @@ namespace TaskbarSnow
         {
             try
             {
-                // Explicitly disable Windows 11 rounded window corners!
                 int cornerPref = NativeMethods.DWMWCP_DONOTROUND;
                 NativeMethods.DwmSetWindowAttribute(hwnd, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, 4);
 
@@ -201,7 +215,7 @@ namespace TaskbarSnow
             catch { }
 
             _dpiScale = dpi / 96.0f;
-            RecreateFonts();
+            EnsureFontsForCurrentLanguage(true);
 
             int cw = S(BaseClientWidth);
             int ch = S(BaseClientHeight);
@@ -232,19 +246,31 @@ namespace TaskbarSnow
             }
         }
 
-        private void RecreateFonts()
+        private void EnsureFontsForCurrentLanguage(bool force)
         {
+            LangStrings tr = Localization.Get(_config.Language);
+            if (!force && _hFontTitle != IntPtr.Zero &&
+                _activeFontFace == tr.FontFace && _activeFontAdjust == tr.FontAdjust)
+                return;
+
             DeleteFonts();
-            _hFontTitle = CreateRawFont(-S(13), 700, "Consolas");
-            _hFontLabel = CreateRawFont(-S(11), 700, "Consolas");
-            _hFontBody = CreateRawFont(-S(12), 400, "Consolas");
+            _activeFontFace = tr.FontFace;
+            _activeFontAdjust = tr.FontAdjust;
+
+            int adj = tr.FontAdjust;
+            _hFontTitle = CreateRawFont(-S(13 + adj), 700, tr.FontFace);
+            _hFontLabel = CreateRawFont(-S(11 + adj), 700, tr.FontFace);
+            _hFontBody = CreateRawFont(-S(12 + adj), 400, tr.FontFace);
+            _hFontMono = CreateRawFont(-S(11), 400, "Consolas");
+            _hFontMonoBold = CreateRawFont(-S(11), 700, "Consolas");
         }
 
         private static IntPtr CreateRawFont(int height, int weight, string face)
         {
+            // DEFAULT_CHARSET (1) allows full Unicode rendering for Latin, Cyrillic, CJK, and Devanagari
             return NativeMethods.CreateFontW(
                 height, 0, 0, 0, weight,
-                0, 0, 0, 238, // EASTEUROPE_CHARSET for crisp Polish diacritics
+                0, 0, 0, 1,
                 0, 0, 5, 0, face);
         }
 
@@ -253,6 +279,8 @@ namespace TaskbarSnow
             if (_hFontTitle != IntPtr.Zero) { NativeMethods.DeleteObject(_hFontTitle); _hFontTitle = IntPtr.Zero; }
             if (_hFontLabel != IntPtr.Zero) { NativeMethods.DeleteObject(_hFontLabel); _hFontLabel = IntPtr.Zero; }
             if (_hFontBody != IntPtr.Zero) { NativeMethods.DeleteObject(_hFontBody); _hFontBody = IntPtr.Zero; }
+            if (_hFontMono != IntPtr.Zero) { NativeMethods.DeleteObject(_hFontMono); _hFontMono = IntPtr.Zero; }
+            if (_hFontMonoBold != IntPtr.Zero) { NativeMethods.DeleteObject(_hFontMonoBold); _hFontMonoBold = IntPtr.Zero; }
         }
 
         private int S(int px)
@@ -303,7 +331,7 @@ namespace TaskbarSnow
                     return IntPtr.Zero;
 
                 case NativeMethods.WM_SETCURSOR:
-                    if ((lParam.ToInt64() & 0xFFFF) == 1) // HTCLIENT
+                    if ((lParam.ToInt64() & 0xFFFF) == 1)
                     {
                         NativeMethods.SetCursor(_hoverId != -1 || _dragSlider != DragNone ? _hCursorHand : _hCursorArrow);
                         return new IntPtr(1);
@@ -324,7 +352,6 @@ namespace TaskbarSnow
                     return IntPtr.Zero;
 
                 case NativeMethods.WM_CLOSE:
-                    // Hide settings instead of exiting the snow daemon
                     NativeMethods.ShowWindow(hWnd, NativeMethods.SW_HIDE);
                     return IntPtr.Zero;
             }
@@ -367,6 +394,14 @@ namespace TaskbarSnow
         {
             int hit = HitTest(x, y);
             if (hit == -1) return;
+
+            if (hit >= IdLangBase && hit < IdLangBase + 12)
+            {
+                _config.Language = (AppLanguage)(hit - IdLangBase);
+                SyncWindowTitle();
+                NotifyChanged();
+                return;
+            }
 
             switch (hit)
             {
@@ -465,7 +500,7 @@ namespace TaskbarSnow
             float t = (x - _rcDriftSlider.Left) / (float)w;
             if (t < 0f) t = 0f;
             else if (t > 1f) t = 1f;
-            int val = (int)Math.Round(t * 20.0f) * 5; // crisp 5% increments (0..100%)
+            int val = (int)Math.Round(t * 20.0f) * 5;
             if (val != _config.DriftThickness)
             {
                 _config.DriftThickness = val;
@@ -479,7 +514,6 @@ namespace TaskbarSnow
             float t = (x - _rcFpsSlider.Left) / (float)w;
             if (t < 0f) t = 0f;
             else if (t > 1f) t = 1f;
-            // 15..60 FPS in clean steps of 5 (15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
             int val = 15 + (int)Math.Round(t * 9.0f) * 5;
             if (val < 15) val = 15;
             else if (val > 60) val = 60;
@@ -549,80 +583,83 @@ namespace TaskbarSnow
             }
         }
 
-        /// <summary>
-        /// Renders the complete raw sharp-edged UI onto the given HDC (also callable for preview capture).
-        /// </summary>
         internal void RenderRawUi(IntPtr dc, int w, int h)
         {
-            if (_hFontTitle == IntPtr.Zero)
-                RecreateFonts();
+            EnsureFontsForCurrentLanguage(false);
+            LangStrings tr = Localization.Get(_config.Language);
 
             _hitCount = 0;
             NativeMethods.SetBkMode(dc, NativeMethods.TRANSPARENT);
-
-            // Background fill
             FillBox(dc, MakeRect(0, 0, w, h), ColBg);
 
             int pad = S(16);
             int contentW = w - pad * 2;
-            int y = S(14);
+            int y = S(12);
 
             // Top raw header bar
             NativeMethods.RECT rcHdr = MakeRect(pad, y, contentW, S(26));
             FillBox(dc, rcHdr, ColPanel);
             FrameBox(dc, rcHdr, ColBorder);
-            DrawTextStr(dc, _hFontTitle, "TASKBARSNOW // KONFIGURACJA", MakeRect(rcHdr.Left + S(8), rcHdr.Top, contentW - S(64), rcHdr.Height), ColTextMain, NativeMethods.DT_LEFT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
-            DrawTextStr(dc, _hFontLabel, "RAW UI", MakeRect(rcHdr.Right - S(62), rcHdr.Top, S(54), rcHdr.Height), ColTextDim, NativeMethods.DT_RIGHT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
-            y += S(38);
+            DrawTextStr(dc, _hFontTitle, tr.HeaderTitle, MakeRect(rcHdr.Left + S(8), rcHdr.Top, contentW - S(70), rcHdr.Height), ColTextMain, NativeMethods.DT_LEFT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
+            DrawTextStr(dc, _hFontMono, "RAW UI", MakeRect(rcHdr.Right - S(62), rcHdr.Top, S(54), rcHdr.Height), ColTextDim, NativeMethods.DT_RIGHT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
+            y += S(36);
 
-            // 1. Placement: W PASKU vs NA PASKU
-            DrawSectionLabel(dc, pad, y, contentW, "01 / POŁOŻENIE ŚNIEGU",
-                _config.Placement == SnowPlacement.OnTaskbar ? "PADA NA GÓRNĄ KRAWĘDŹ" : "PADA WEWNĄTRZ PASKA");
+            // 00. Language Selector (6x2 sharp ISO button grid)
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecLanguage, tr.NativeName);
             y += S(18);
-            DrawSegmentedRow(dc, pad, y, contentW, S(30),
-                new string[] { "W PASKU", "NA PASKU" },
+            DrawLanguageGrid(dc, pad, y, contentW, S(24));
+            y += S(58);
+
+            // 01. Placement: IN TASKBAR vs ON TASKBAR
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecPlacement,
+                _config.Placement == SnowPlacement.OnTaskbar ? tr.HintOnTaskbar : tr.HintInTaskbar);
+            y += S(18);
+            DrawSegmentedRow(dc, pad, y, contentW, S(28),
+                new string[] { tr.PlaceIn, tr.PlaceOn },
                 new int[] { IdPlaceIn, IdPlaceOn },
                 _config.Placement == SnowPlacement.InTaskbar ? 0 : 1);
-            y += S(42);
-
-            // 2. Snow Style
-            DrawSectionLabel(dc, pad, y, contentW, "02 / STYL ŚNIEGU", _config.Style.ToString().ToUpperInvariant());
-            y += S(18);
-            DrawSegmentedRow(dc, pad, y, contentW, S(30),
-                new string[] { "MIĘKKI", "PIKSEL", "KRYSZTAŁ", "PYŁEK" },
-                new int[] { IdStyleSoft, IdStylePixel, IdStyleCrystal, IdStylePowder },
-                (int)_config.Style);
-            y += S(42);
-
-            // 3. Snow Intensity
-            DrawSectionLabel(dc, pad, y, contentW, "03 / INTENSYWNOŚĆ OPADÓW", _config.Intensity.ToString().ToUpperInvariant());
-            y += S(18);
-            DrawSegmentedRow(dc, pad, y, contentW, S(30),
-                new string[] { "LEKKI", "NORMALNY", "GĘSTY", "ZAMIEĆ" },
-                new int[] { IdIntLight, IdIntNormal, IdIntHeavy, IdIntBlizzard },
-                (int)_config.Intensity);
-            y += S(44);
-
-            // 4. Drift Thickness Slider (0..100%)
-            string driftTag = _config.DriftThickness == 0 ? "0% [WYŁ.]" : (_config.DriftThickness + "%");
-            DrawSectionLabel(dc, pad, y, contentW, "04 / GRUBOŚĆ ZASP", driftTag);
-            y += S(18);
-            _rcDriftSlider = MakeRect(pad, y, contentW, S(24));
-            DrawRawSlider(dc, _rcDriftSlider, IdDriftSlider, _config.DriftThickness / 100.0f);
             y += S(38);
 
-            // 5. Smoothness / FPS Slider (15..60 FPS)
-            string fpsMode = _config.TargetFps <= 20 ? "ECO" : (_config.TargetFps <= 35 ? "ZBALANS." : "PŁYNNY");
-            DrawSectionLabel(dc, pad, y, contentW, "05 / PŁYNNOŚĆ (FPS)", _config.TargetFps + " FPS [" + fpsMode + "]");
+            // 02. Snow Style
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecStyle, Localization.GetStyleName(tr, _config.Style));
             y += S(18);
-            _rcFpsSlider = MakeRect(pad, y, contentW, S(24));
-            DrawRawSlider(dc, _rcFpsSlider, IdFpsSlider, (_config.TargetFps - 15.0f) / 45.0f);
+            DrawSegmentedRow(dc, pad, y, contentW, S(28),
+                new string[] { tr.StyleSoft, tr.StylePixel, tr.StyleCrystal, tr.StylePowder },
+                new int[] { IdStyleSoft, IdStylePixel, IdStyleCrystal, IdStylePowder },
+                (int)_config.Style);
+            y += S(38);
+
+            // 03. Snow Intensity
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecIntensity, Localization.GetIntensityName(tr, _config.Intensity));
+            y += S(18);
+            DrawSegmentedRow(dc, pad, y, contentW, S(28),
+                new string[] { tr.IntLight, tr.IntNormal, tr.IntHeavy, tr.IntBlizzard },
+                new int[] { IdIntLight, IdIntNormal, IdIntHeavy, IdIntBlizzard },
+                (int)_config.Intensity);
             y += S(40);
 
-            // 6. Options panel (sharp square checkboxes)
-            DrawSectionLabel(dc, pad, y, contentW, "06 / OPCJE SYSTEMOWE", "");
+            // 04. Drift Thickness Slider (0..100%)
+            string driftTag = _config.DriftThickness == 0
+                ? ("0% [" + tr.OffTag + "]")
+                : (_config.DriftThickness + "%");
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecDrift, driftTag);
             y += S(18);
-            int optH = S(96);
+            _rcDriftSlider = MakeRect(pad, y, contentW, S(22));
+            DrawRawSlider(dc, _rcDriftSlider, IdDriftSlider, _config.DriftThickness / 100.0f);
+            y += S(34);
+
+            // 05. Smoothness / FPS Slider (15..60 FPS)
+            string fpsMode = _config.TargetFps <= 20 ? tr.FpsEco : (_config.TargetFps <= 35 ? tr.FpsBalanced : tr.FpsSmooth);
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecFps, _config.TargetFps + " FPS [" + fpsMode + "]");
+            y += S(18);
+            _rcFpsSlider = MakeRect(pad, y, contentW, S(22));
+            DrawRawSlider(dc, _rcFpsSlider, IdFpsSlider, (_config.TargetFps - 15.0f) / 45.0f);
+            y += S(36);
+
+            // 06. System Options (sharp square checkboxes)
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecOptions, "");
+            y += S(18);
+            int optH = S(92);
             NativeMethods.RECT rcOpt = MakeRect(pad, y, contentW, optH);
             FillBox(dc, rcOpt, ColPanel);
             FrameBox(dc, rcOpt, ColBorder);
@@ -630,34 +667,54 @@ namespace TaskbarSnow
             int colW = (contentW - S(20)) / 2;
             int col1X = pad + S(10);
             int col2X = pad + S(14) + colW;
-            int row1Y = y + S(10);
-            int row2Y = y + S(38);
-            int row3Y = y + S(66);
+            int row1Y = y + S(9);
+            int row2Y = y + S(36);
+            int row3Y = y + S(63);
 
-            DrawRawCheckbox(dc, MakeRect(col1X, row1Y, colW, S(22)), IdChkBreeze, "Podmuch kursora", _config.MouseBreeze);
-            DrawRawCheckbox(dc, MakeRect(col2X, row1Y, colW, S(22)), IdChkFullscreen, "Pauza fullscreen", _config.PauseOnFullscreen);
-            DrawRawCheckbox(dc, MakeRect(col1X, row2Y, colW, S(22)), IdChkMultiMon, "Wszystkie monitory", _config.MultiMonitor);
-            DrawRawCheckbox(dc, MakeRect(col2X, row2Y, colW, S(22)), IdChkEcoBattery, "Eco 20 FPS bateria", _config.EcoOnBattery);
-            DrawRawCheckbox(dc, MakeRect(col1X, row3Y, contentW - S(20), S(22)), IdChkStartup, "Uruchamiaj z Windows", AppConfig.IsStartupEnabled());
+            DrawRawCheckbox(dc, MakeRect(col1X, row1Y, colW, S(22)), IdChkBreeze, tr.OptBreeze, _config.MouseBreeze);
+            DrawRawCheckbox(dc, MakeRect(col2X, row1Y, colW, S(22)), IdChkFullscreen, tr.OptFullscreen, _config.PauseOnFullscreen);
+            DrawRawCheckbox(dc, MakeRect(col1X, row2Y, colW, S(22)), IdChkMultiMon, tr.OptMultiMon, _config.MultiMonitor);
+            DrawRawCheckbox(dc, MakeRect(col2X, row2Y, colW, S(22)), IdChkEcoBattery, tr.OptEcoBattery, _config.EcoOnBattery);
+            DrawRawCheckbox(dc, MakeRect(col1X, row3Y, contentW - S(20), S(22)), IdChkStartup, tr.OptStartup, AppConfig.IsStartupEnabled());
 
-            y += optH + S(16);
+            y += optH + S(14);
 
-            // Bottom raw action buttons
+            // Bottom action bar
             int gap = S(8);
             int btnW = (contentW - gap * 2) / 3;
             int btnH = S(32);
             bool paused = _getPausedState != null && _getPausedState();
 
-            DrawRawButton(dc, MakeRect(pad, y, btnW, btnH), IdBtnClear, "WYCZYŚĆ ZASPY", false);
-            DrawRawButton(dc, MakeRect(pad + btnW + gap, y, btnW, btnH), IdBtnPause, paused ? "WZNÓW ŚNIEG" : "PAUZA", paused);
-            DrawRawButton(dc, MakeRect(pad + (btnW + gap) * 2, y, contentW - (btnW + gap) * 2, btnH), IdBtnClose, "ZAMKNIJ", false);
+            DrawRawButton(dc, MakeRect(pad, y, btnW, btnH), IdBtnClear, tr.BtnClear, false, false);
+            DrawRawButton(dc, MakeRect(pad + btnW + gap, y, btnW, btnH), IdBtnPause, paused ? tr.BtnResume : tr.BtnPause, paused, false);
+            DrawRawButton(dc, MakeRect(pad + (btnW + gap) * 2, y, contentW - (btnW + gap) * 2, btnH), IdBtnClose, tr.BtnClose, false, false);
+        }
+
+        private void DrawLanguageGrid(IntPtr dc, int x, int y, int totalW, int rowH)
+        {
+            const int cols = 6;
+            int segW = totalW / cols;
+            int activeIdx = (int)_config.Language;
+
+            for (int row = 0; row < 2; row++)
+            {
+                int ry = y + row * (rowH - 1); // overlap 1px horizontal border cleanly
+                for (int col = 0; col < cols; col++)
+                {
+                    int idx = row * cols + col;
+                    int sx = x + col * segW;
+                    int sw = (col == cols - 1) ? (x + totalW - sx) : (segW + 1);
+                    NativeMethods.RECT r = MakeRect(sx, ry, sw, rowH);
+                    DrawRawButton(dc, r, IdLangBase + idx, Localization.ButtonCodes[idx], idx == activeIdx, true);
+                }
+            }
         }
 
         private void DrawSectionLabel(IntPtr dc, int x, int y, int w, string leftText, string rightText)
         {
-            DrawTextStr(dc, _hFontLabel, leftText, MakeRect(x, y, w, S(16)), ColTextMain, NativeMethods.DT_LEFT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
+            DrawTextStr(dc, _hFontLabel, leftText, MakeRect(x, y, w, S(16)), ColTextMain, NativeMethods.DT_LEFT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE | NativeMethods.DT_NOPREFIX);
             if (!string.IsNullOrEmpty(rightText))
-                DrawTextStr(dc, _hFontLabel, rightText, MakeRect(x, y, w, S(16)), ColTextDim, NativeMethods.DT_RIGHT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE);
+                DrawTextStr(dc, _hFontLabel, rightText, MakeRect(x, y, w, S(16)), ColTextDim, NativeMethods.DT_RIGHT | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE | NativeMethods.DT_NOPREFIX);
         }
 
         private void DrawSegmentedRow(IntPtr dc, int x, int y, int totalW, int h, string[] labels, int[] ids, int activeIndex)
@@ -667,13 +724,13 @@ namespace TaskbarSnow
             for (int i = 0; i < count; i++)
             {
                 int sx = x + i * segW;
-                int sw = (i == count - 1) ? (x + totalW - sx) : (segW + 1); // overlap 1px shared vertical borders
+                int sw = (i == count - 1) ? (x + totalW - sx) : (segW + 1);
                 NativeMethods.RECT r = MakeRect(sx, y, sw, h);
-                DrawRawButton(dc, r, ids[i], labels[i], i == activeIndex);
+                DrawRawButton(dc, r, ids[i], labels[i], i == activeIndex, false);
             }
         }
 
-        private void DrawRawButton(IntPtr dc, NativeMethods.RECT r, int id, string text, bool active)
+        private void DrawRawButton(IntPtr dc, NativeMethods.RECT r, int id, string text, bool active, bool forceMono)
         {
             AddHitRect(id, r);
             bool hover = (_hoverId == id);
@@ -683,7 +740,10 @@ namespace TaskbarSnow
 
             FillBox(dc, r, bg);
             FrameBox(dc, r, brd);
-            DrawTextStr(dc, active ? _hFontLabel : _hFontBody, text, r, fg,
+            IntPtr font = forceMono
+                ? (active ? _hFontMonoBold : _hFontMono)
+                : (active ? _hFontLabel : _hFontBody);
+            DrawTextStr(dc, font, text, r, fg,
                 NativeMethods.DT_CENTER | NativeMethods.DT_VCENTER | NativeMethods.DT_SINGLELINE | NativeMethods.DT_NOPREFIX);
         }
 
@@ -695,11 +755,9 @@ namespace TaskbarSnow
 
             bool hover = (_hoverId == id) || (_dragSlider == DragDrift && id == IdDriftSlider) || (_dragSlider == DragFps && id == IdFpsSlider);
 
-            // Sharp outer rail
             FillBox(dc, r, ColTrackBg);
             FrameBox(dc, r, hover ? ColBorderHi : ColBorder);
 
-            // Filled inner sharp bar
             int innerLeft = r.Left + S(2);
             int innerTop = r.Top + S(2);
             int innerW = Math.Max(1, r.Width - S(4));
@@ -709,7 +767,6 @@ namespace TaskbarSnow
             if (fillW > 0)
                 FillBox(dc, MakeRect(innerLeft, innerTop, fillW, innerH), ColTrackFill);
 
-            // Sharp rectangular thumb indicator
             int thumbW = S(8);
             int thumbX = innerLeft + fillW - thumbW / 2;
             if (thumbX < innerLeft) thumbX = innerLeft;

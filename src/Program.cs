@@ -139,7 +139,7 @@ namespace TaskbarSnow
 
             NativeMethods.WTSRegisterSessionNotification(_controllerHwnd, NativeMethods.NOTIFY_FOR_THIS_SESSION);
 
-            _tray = new TrayManager(_controllerHwnd);
+            _tray = new TrayManager(_controllerHwnd, _config.Language);
             _settingsWindow = new SettingsWindow(
                 _hInstance,
                 _config,
@@ -187,6 +187,8 @@ namespace TaskbarSnow
             RefreshTaskbarOverlays();
             for (int i = 0; i < _overlays.Count; i++)
                 _overlays[i].ApplyConfig(_config);
+            if (_tray != null)
+                _tray.AddOrUpdateIcon(_userPaused, _config.Language);
             UpdateFrameTimer();
         }
 
@@ -205,7 +207,7 @@ namespace TaskbarSnow
         {
             if (_wmTaskbarCreated != 0 && msg == _wmTaskbarCreated)
             {
-                if (_tray != null) _tray.ReAddAfterExplorerRestart(_userPaused);
+                if (_tray != null) _tray.ReAddAfterExplorerRestart(_userPaused, _config.Language);
                 RefreshTaskbarOverlays();
                 return IntPtr.Zero;
             }
@@ -303,6 +305,15 @@ namespace TaskbarSnow
 
         private void HandleMenuCommand(int cmdId)
         {
+            if (cmdId >= TrayManager.CmdLangBase && cmdId < TrayManager.CmdLangBase + 12)
+            {
+                _config.Language = (AppLanguage)(cmdId - TrayManager.CmdLangBase);
+                _config.Save();
+                OnConfigChangedLive();
+                if (_settingsWindow != null) _settingsWindow.RefreshIfVisible();
+                return;
+            }
+
             switch (cmdId)
             {
                 case TrayManager.CmdOpenSettings:
@@ -372,7 +383,7 @@ namespace TaskbarSnow
                 NativeMethods.QueryPerformanceCounter(out _lastQpc);
 
             if (_tray != null)
-                _tray.AddOrUpdateIcon(_userPaused);
+                _tray.AddOrUpdateIcon(_userPaused, _config.Language);
             if (_settingsWindow != null)
                 _settingsWindow.RefreshIfVisible();
 

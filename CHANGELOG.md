@@ -2,6 +2,13 @@
 
 All notable changes to **TaskbarSnow** are documented in this file.
 
+## [1.2.0] - 2026-12-06
+
+### Added
+- Built-in **12-language localization** (`PL`, `EN`, `RU`, `UK`, `DE`, `FR`, `ES`, `PT`, `ZH-CN`, `ZH-TW`, `JA`, `HI`) with automatic Windows UI language detection on first launch.
+- Raw 6×2 ISO language grid in the Settings window + Language submenu in the System Tray menu, switching UI text, window title, and tray menu live.
+- Script-aware Windows GDI font selection (`Consolas`, `Microsoft YaHei UI`, `Microsoft JhengHei UI`, `Yu Gothic UI`, `Nirmala UI`) and UTF-8 compilation (`/codepage:65001`).
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

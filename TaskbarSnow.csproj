@@ -16,6 +16,7 @@
     <Compile Include="src\AssemblyInfo.cs" />
     <Compile Include="src\NativeMethods.cs" />
     <Compile Include="src\AppIcon.cs" />
+    <Compile Include="src\Localization.cs" />
     <Compile Include="src\Config.cs" />
     <Compile Include="src\SnowEngine.cs" />
     <Compile Include="src\TaskbarOverlay.cs" />

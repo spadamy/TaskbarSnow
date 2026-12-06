@@ -476,6 +476,10 @@ namespace TaskbarSnow
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int DrawTextW(IntPtr hDC, string lpchText, int nCount, ref RECT lpRect, uint uFormat);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetWindowTextW(IntPtr hWnd, string lpString);
+
         [DllImport("user32.dll")]
         public static extern IntPtr SetCapture(IntPtr hWnd);
 

@@ -36,6 +36,7 @@ namespace TaskbarSnow
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "TaskbarSnow";
 
+        public AppLanguage Language = Localization.DetectSystemLanguage();
         public SnowStyle Style = SnowStyle.Soft;
         public SnowPlacement Placement = SnowPlacement.InTaskbar;
         public SnowIntensity Intensity = SnowIntensity.Normal;
@@ -75,7 +76,11 @@ namespace TaskbarSnow
                     string key = line.Substring(0, eq).Trim();
                     string val = line.Substring(eq + 1).Trim();
 
-                    if (string.Equals(key, "Style", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(key, "Language", StringComparison.OrdinalIgnoreCase))
+                    {
+                        cfg.Language = Localization.ParseCode(val, cfg.Language);
+                    }
+                    else if (string.Equals(key, "Style", StringComparison.OrdinalIgnoreCase))
                     {
                         if (string.Equals(val, "Pixel", StringComparison.OrdinalIgnoreCase)) cfg.Style = SnowStyle.Pixel;
                         else if (string.Equals(val, "Crystal", StringComparison.OrdinalIgnoreCase)) cfg.Style = SnowStyle.Crystal;
@@ -149,6 +154,7 @@ namespace TaskbarSnow
 
                 string content =
                     "# TaskbarSnow Configuration\r\n" +
+                    "Language=" + Localization.ToConfigCode(Language) + "\r\n" +
                     "Style=" + Style.ToString() + "\r\n" +
                     "Placement=" + Placement.ToString() + "\r\n" +
                     "Intensity=" + Intensity.ToString() + "\r\n" +
