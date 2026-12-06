@@ -144,9 +144,13 @@ TaskbarSnow/
 │   └── app.manifest        # Per-Monitor V2 DPI awareness manifest
 ├── assets/
 │   ├── icon.ico            # Multi-size application icon
-│   └── preview.png         # Real SnowEngine render preview (Dark & Light taskbar)
+│   ├── preview.png         # Real SnowEngine render preview (Dark & Light taskbar)
+│   ├── lights-preview.png  # Christmas lights 4-palette wide-glow preview
+│   ├── frost-preview.png   # Procedural taskbar frost preview
+│   └── settings-preview.png# Raw sharp-edged Settings UI preview
 ├── .github/workflows/
 │   └── build.yml           # Automated Windows CI build & tagged GitHub Releases
+├── SECURITY.md             # Security architecture & vulnerability reporting policy
 ├── build.bat               # One-click Windows build (zero external tools)
 ├── build.ps1               # PowerShell build script
 └── TaskbarSnow.csproj      # Optional .NET SDK project file

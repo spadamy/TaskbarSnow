@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("Release")]
 [assembly: AssemblyCompany("TaskbarSnow")]
 [assembly: AssemblyProduct("TaskbarSnow")]
-[assembly: AssemblyCopyright("Copyright (c) 2026 TaskbarSnow Contributors")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Aleksander Cholewa")]
 [assembly: AssemblyVersion("1.6.0.0")]
 [assembly: AssemblyFileVersion("1.6.0.0")]
 [assembly: ComVisible(false)]

@@ -5,6 +5,8 @@ obj/
 *.exe
 *.dll
 *.pdb
+*.zip
+*.sha256
 
 # Visual Studio / IDE files
 .vs/
