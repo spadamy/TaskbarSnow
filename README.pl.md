@@ -3,7 +3,7 @@
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#wymagania)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Zale%C5%BCno%C5%9Bci-Brak-brightgreen)](#dlaczego-tak-ma%C5%82o-obci%C4%85%C5%BCa-komputer)
-[![Size](https://img.shields.io/badge/Plik%20EXE-~96%20KB-informational)](#wydajno%C5%9B%C4%87-i-obci%C4%85%C5%BCenie)
+[![Size](https://img.shields.io/badge/Plik%20EXE-~101%20KB-informational)](#wydajno%C5%9B%C4%87-i-obci%C4%85%C5%BCenie)
 
 > 🌐 **Język:** [English (README.md)](README.md) | **Polski**
 
@@ -19,7 +19,7 @@
 - **Położenie: W pasku lub NA pasku** — wybierz, czy śnieg ma padać **wewnątrz paska zadań** (zaspy na dole paska), czy **spadać z góry NA pasek** (zaspy układające się na górnej krawędzi paska).
 - **Dynamiczne dopasowanie do rozmiaru paska** — nakładka, płatki i zaspy płynnie skalują się zawsze, gdy pasek zadań zmieni wysokość (większy/mniejszy, zmiana DPI, wiele wierszy).
 - **12 wbudowanych języków** — automatyczne wykrywanie języka systemu oraz przełączanie na żywo: **Polski, Angielski, Rosyjski, Ukraiński, Niemiecki, Francuski, Hiszpański, Portugalski, Chiński (uproszczony), Tajwański (chiński tradycyjny), Japoński oraz Indyjski (Hindi)**.
-- **Surowe okno ustawień bez zaokrągleń** — natywne okno Win32 o ostrych krawędziach (z wyłączonym zaokrąglaniem rogów Windows 11 `DWMWCP_DONOTROUND`), z suwakami **Grubości zasp (0–100%)** oraz **Płynności (15–60 FPS)** i podglądem na żywo.
+- **Surowe okno ustawień bez zaokrągleń** — natywne okno Win32 o ostrych krawędziach (z wyłączonym zaokrąglaniem rogów Windows 11 `DWMWCP_DONOTROUND`), z suwakami **Grubości zasp (0–100%)**, **Wysokości opadu (Auto – 100% pełny ekran)** oraz **Płynności (15–60 FPS)** i podglądem na żywo.
 - **W 100% klikalny przez spód (click-through)** — okno warstwowe Win32 (`WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`) nigdy nie przechwytuje kliknięć ani fokusu i nie pojawia się w `Alt+Tab`.
 - **Opcjonalny podmuch kursora** — ruch myszką delikatnie zawirowuje pobliskie płatki i lekko zdmuchuje śnieg z zasp.
 - **Inteligentne oszczędzanie zasobów**:
@@ -44,8 +44,8 @@ Program rysuje **wyłącznie** wąski pasek o wymiarach paska zadań (np. `1920 
 
 | Parametr (1920 × 48 W pasku / 1920 × 96 NA pasku) | Zmierzony wynik |
 | --- | --- |
-| Rozmiar pliku `TaskbarSnow.exe` | **~96 KB** (pojedynczy plik z ikoną, surowym UI i 12 językami) |
-| Średni czas generowania klatki (`Soft` / `Pixel`) | **0,11–0,18 ms** / **0,07 ms** na klatkę |
+| Rozmiar pliku `TaskbarSnow.exe` | **~101 KB** (pojedynczy plik z ikoną, surowym UI i 12 językami) |
+| Średni czas generowania klatki (`Soft` / `Pixel` / `100%` ekranu) | **0,11–0,18 ms** / **0,07 ms** / **0,11 ms** (sparse dirty-erase) |
 | Zużycie CPU przy 30 FPS (1 rdzeń / 8 rdzeni) | **~0,34–0,53% / ~0,04–0,07%** |
 | Cykle Garbage Collectora w trakcie animacji | **0** |
 | Alokacje pamięci na klatkę | **0 bajtów** |

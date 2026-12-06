@@ -90,6 +90,24 @@ namespace TaskbarSnow
         public const int WTS_SESSION_UNLOCK = 0x8;
         public const int NOTIFY_FOR_THIS_SESSION = 0;
 
+        // GetWindow commands
+        public const uint GW_HWNDPREV = 3;
+
+        // WinEventHook constants (instant Z-order recovery on taskbar click / focus change)
+        public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+        public const uint EVENT_SYSTEM_MENUPOPUPSTART = 0x0006;
+        public const uint EVENT_SYSTEM_MENUPOPUPEND = 0x0007;
+        public const uint EVENT_SYSTEM_CAPTURESTART = 0x0008;
+        public const uint EVENT_SYSTEM_CAPTUREEND = 0x0009;
+        public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+        public const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
+
+        // WM_NCHITTEST / WM_MOUSEACTIVATE
+        public const uint WM_MOUSEACTIVATE = 0x0021;
+        public const uint WM_NCHITTEST = 0x0084;
+        public static readonly IntPtr HTTRANSPARENT = new IntPtr(-1);
+        public static readonly IntPtr MA_NOACTIVATE = new IntPtr(3);
+
         // SetWindowPos flags
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         public const uint SWP_NOSIZE = 0x0001;
@@ -98,6 +116,7 @@ namespace TaskbarSnow
         public const uint SWP_NOACTIVATE = 0x0010;
         public const uint SWP_SHOWWINDOW = 0x0040;
         public const uint SWP_HIDEWINDOW = 0x0080;
+        public const uint SWP_NOSENDCHANGING = 0x0400;
 
         // UpdateLayeredWindow
         public const byte AC_SRC_OVER = 0x00;
@@ -146,6 +165,9 @@ namespace TaskbarSnow
 
         public delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
         public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+        public delegate void WinEventDelegate(
+            IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+            int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         public struct WNDCLASSEX
@@ -383,6 +405,18 @@ namespace TaskbarSnow
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int GetClassNameW(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr SetWinEventHook(
+            uint eventMin, uint eventMax, IntPtr hmodWinEventProc,
+            WinEventDelegate lpfnWinEventProc, uint idProcess, uint idThread, uint dwFlags);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool UnhookWinEvent(IntPtr hWinEventHook);
 
         [DllImport("user32.dll")]
         public static extern IntPtr GetForegroundWindow();

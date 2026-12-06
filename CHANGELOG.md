@@ -2,6 +2,15 @@
 
 All notable changes to **TaskbarSnow** are documented in this file.
 
+## [1.3.0] - 2026-12-06
+
+### Added
+- **Fall Height (`Wysokość opadu`) slider** (`0%` Auto/Bar up to `100%` Full Screen) in all 12 languages — control how high above the taskbar the snow begins falling in both **In Taskbar** and **On Taskbar** modes.
+- **Sparse dirty-rect erasure renderer** for tall fall zones (`> 140 px`), keeping `Update + Render` at **~0.11 ms/frame** with **0 GC allocations** even at 100% full-screen fall height (`1920 × 1032`).
+
+### Fixed
+- Fixed an issue on Windows 11 where clicking the taskbar or switching windows caused the snow to briefly gray out (rendered behind the translucent acrylic taskbar) or disappear for ~0.6s. Added an out-of-context Win32 `SetWinEventHook` (`EVENT_SYSTEM_FOREGROUND`..`EVENT_SYSTEM_CAPTUREEND`) + instant per-frame Z-order check (`GW_HWNDPREV`), explicit `HTTRANSPARENT`/`MA_NOACTIVATE` handling, and taskbar flyout class exclusions.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

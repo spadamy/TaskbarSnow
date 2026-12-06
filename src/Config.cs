@@ -41,6 +41,7 @@ namespace TaskbarSnow
         public SnowPlacement Placement = SnowPlacement.InTaskbar;
         public SnowIntensity Intensity = SnowIntensity.Normal;
         public int DriftThickness = 45;     // 0..100 % (0 = off, 45 = subtle tiny drifts, 100 = deep drifts)
+        public int FallHeightPercent = 0;   // 0 = Auto/Taskbar compact, 5..100 = % of screen height
         public int TargetFps = 30;          // 15..60 FPS
         public bool EcoOnBattery = true;
         public bool MouseBreeze = true;
@@ -105,6 +106,12 @@ namespace TaskbarSnow
                         if (int.TryParse(val, out thick))
                             cfg.DriftThickness = ClampInt(thick, 0, 100);
                     }
+                    else if (string.Equals(key, "FallHeightPercent", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int fh;
+                        if (int.TryParse(val, out fh))
+                            cfg.FallHeightPercent = ClampInt(fh, 0, 100);
+                    }
                     else if (string.Equals(key, "DriftSize", StringComparison.OrdinalIgnoreCase))
                     {
                         // Backward compatibility with v1.0.0 config.ini
@@ -159,6 +166,7 @@ namespace TaskbarSnow
                     "Placement=" + Placement.ToString() + "\r\n" +
                     "Intensity=" + Intensity.ToString() + "\r\n" +
                     "DriftThickness=" + DriftThickness.ToString() + "\r\n" +
+                    "FallHeightPercent=" + FallHeightPercent.ToString() + "\r\n" +
                     "TargetFps=" + TargetFps.ToString() + "\r\n" +
                     "EcoOnBattery=" + (EcoOnBattery ? "1" : "0") + "\r\n" +
                     "MouseBreeze=" + (MouseBreeze ? "1" : "0") + "\r\n" +

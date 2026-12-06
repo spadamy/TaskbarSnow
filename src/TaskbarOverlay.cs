@@ -5,9 +5,9 @@ namespace TaskbarSnow
 {
     /// <summary>
     /// Manages a single click-through, per-pixel transparent layered overlay window
-    /// bound to one Windows taskbar (primary Shell_TrayWnd or secondary Shell_SecondaryTrayWnd).
-    /// Automatically adapts to dynamic taskbar size changes, DPI changes, auto-hide,
-    /// and IN-taskbar vs ON-taskbar placement.
+    /// bound to one Windows taskbar. Tracks dynamic taskbar resizing, Fall Height,
+    /// IN-taskbar vs ON-taskbar placement, and maintains instant Z-order above the taskbar
+    /// so clicking the taskbar never dims or hides the snow behind Windows 11 acrylic.
     /// </summary>
     internal sealed class TaskbarOverlay : IDisposable
     {
@@ -23,10 +23,10 @@ namespace TaskbarSnow
         private NativeMethods.RECT _lastTaskbarRect;
         private NativeMethods.RECT _lastOverlayRect;
         private SnowPlacement _placement;
+        private int _fallHeightPercent;
         private int _bufferWidth;
         private int _bufferHeight;
         private bool _visible;
-        private int _zOrderTickCounter;
         private bool _disposed;
 
         public IntPtr TaskbarHwnd { get { return _taskbarHwnd; } }
@@ -37,6 +37,7 @@ namespace TaskbarSnow
         {
             _taskbarHwnd = taskbarHwnd;
             _placement = config.Placement;
+            _fallHeightPercent = config.FallHeightPercent;
             _engine = new SnowEngine(seed);
             _engine.Configure(config);
 
@@ -60,11 +61,12 @@ namespace TaskbarSnow
 
         public void ApplyConfig(AppConfig config)
         {
-            bool placementChanged = (_placement != config.Placement);
+            bool geometryChanged = (_placement != config.Placement) || (_fallHeightPercent != config.FallHeightPercent);
             _placement = config.Placement;
+            _fallHeightPercent = config.FallHeightPercent;
             _engine.Configure(config);
 
-            if (placementChanged)
+            if (geometryChanged)
                 SyncBoundsAndBuffer(true);
         }
 
@@ -87,6 +89,41 @@ namespace TaskbarSnow
             return _taskbarHwnd != IntPtr.Zero && NativeMethods.IsWindow(_taskbarHwnd);
         }
 
+        /// <summary>
+        /// Immediately checks if Windows raised the taskbar above our overlay (e.g. on taskbar click
+        /// or focus change) and restores our topmost Z-order on the spot so snow never grays out
+        /// behind Windows 11's translucent acrylic taskbar or vanishes between ticks.
+        /// </summary>
+        public void EnsureAboveTaskbar()
+        {
+            if (_disposed || !_visible || _overlayHwnd == IntPtr.Zero || _taskbarHwnd == IntPtr.Zero)
+                return;
+
+            if (IsTaskbarAboveOverlay())
+            {
+                NativeMethods.SetWindowPos(
+                    _overlayHwnd, NativeMethods.HWND_TOPMOST,
+                    0, 0, 0, 0,
+                    NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOSENDCHANGING);
+            }
+        }
+
+        private bool IsTaskbarAboveOverlay()
+        {
+            // Walk windows strictly ABOVE our overlay in Z-order (GW_HWNDPREV).
+            // Typically 0..6 topmost windows -> ~1-2 microseconds, zero allocations.
+            IntPtr cur = NativeMethods.GetWindow(_overlayHwnd, NativeMethods.GW_HWNDPREV);
+            int steps = 0;
+            while (cur != IntPtr.Zero && steps < 64)
+            {
+                if (cur == _taskbarHwnd)
+                    return true;
+                cur = NativeMethods.GetWindow(cur, NativeMethods.GW_HWNDPREV);
+                steps++;
+            }
+            return false;
+        }
+
         public void Tick(float dt, bool mouseBreeze, bool hasCursor, NativeMethods.POINT cursorPt, bool monitorBlocked)
         {
             if (_disposed || _overlayHwnd == IntPtr.Zero || !IsTaskbarStillValid())
@@ -98,7 +135,6 @@ namespace TaskbarSnow
                 return;
             }
 
-            // Checked every tick (~1 us) so any dynamic taskbar resize, DPI change, or auto-hide is tracked instantly
             if (!SyncBoundsAndBuffer(false))
             {
                 SetHidden();
@@ -142,19 +178,11 @@ namespace TaskbarSnow
                     _lastOverlayRect.Left, _lastOverlayRect.Top, _bufferWidth, _bufferHeight,
                     NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
                 _visible = true;
-                _zOrderTickCounter = 0;
             }
             else
             {
-                _zOrderTickCounter++;
-                if (_zOrderTickCounter >= 18)
-                {
-                    _zOrderTickCounter = 0;
-                    NativeMethods.SetWindowPos(
-                        _overlayHwnd, NativeMethods.HWND_TOPMOST,
-                        0, 0, 0, 0,
-                        NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
-                }
+                // Instant per-frame Z-order guard: only calls SetWindowPos if taskbar actually jumped above us
+                EnsureAboveTaskbar();
             }
         }
 
@@ -182,7 +210,6 @@ namespace TaskbarSnow
                     monRect = mi.rcMonitor;
                     hasMonitor = true;
 
-                    // Detect auto-hidden taskbar slid off the monitor edge
                     int visLeft = Math.Max(tbRect.Left, monRect.Left);
                     int visTop = Math.Max(tbRect.Top, monRect.Top);
                     int visRight = Math.Min(tbRect.Right, monRect.Right);
@@ -196,7 +223,7 @@ namespace TaskbarSnow
                 return true;
 
             int refTaskbarHeight;
-            NativeMethods.RECT targetRect = ComputeOverlayRect(tbRect, monRect, hasMonitor, _placement, out refTaskbarHeight);
+            NativeMethods.RECT targetRect = ComputeOverlayRect(tbRect, monRect, hasMonitor, _placement, _fallHeightPercent, out refTaskbarHeight);
             int w = targetRect.Width;
             int h = targetRect.Height;
             if (w <= 4 || h <= 4)
@@ -232,42 +259,64 @@ namespace TaskbarSnow
             NativeMethods.RECT monRect,
             bool hasMonitor,
             SnowPlacement placement,
+            int fallHeightPercent,
             out int refTaskbarHeight)
         {
             bool isHorizontal = tbRect.Width >= tbRect.Height;
             if (!isHorizontal)
             {
-                // Vertical left/right taskbar (Windows 10)
                 refTaskbarHeight = Math.Max(36, Math.Min(tbRect.Width, 96));
                 return tbRect;
             }
 
             refTaskbarHeight = tbRect.Height;
-
-            if (placement == SnowPlacement.InTaskbar)
-                return tbRect;
-
-            // SnowPlacement.OnTaskbar: fall onto the TOP edge of a bottom taskbar
             bool isTopEdge = hasMonitor && (tbRect.Top <= monRect.Top + 4);
             if (isTopEdge)
-            {
-                // If taskbar is docked to top edge of screen, keep snow cleanly inside it
                 return tbRect;
+
+            int monH = hasMonitor ? Math.Max(200, monRect.Height) : 1080;
+
+            if (placement == SnowPlacement.InTaskbar)
+            {
+                if (fallHeightPercent <= 0)
+                    return tbRect;
+
+                // Extend upward from bottom edge of taskbar by chosen percentage of screen height
+                int desiredH = (int)Math.Round(monH * (fallHeightPercent / 100.0));
+                if (desiredH < tbRect.Height) desiredH = tbRect.Height;
+
+                NativeMethods.RECT ri = new NativeMethods.RECT();
+                ri.Left = tbRect.Left;
+                ri.Right = tbRect.Right;
+                ri.Bottom = tbRect.Bottom;
+                ri.Top = ri.Bottom - desiredH;
+                if (hasMonitor && ri.Top < monRect.Top)
+                    ri.Top = monRect.Top;
+                return ri;
             }
 
-            int fallHeight = tbRect.Height * 2;
-            if (fallHeight < 64) fallHeight = 64;
-            if (fallHeight > 144) fallHeight = 144;
-            if (hasMonitor)
+            // SnowPlacement.OnTaskbar: snow falls onto the TOP edge of the taskbar
+            int availableAbove = hasMonitor ? Math.Max(48, (tbRect.Top + 1) - monRect.Top) : 1000;
+            int fallHeight;
+            if (fallHeightPercent <= 0)
             {
-                int maxAllowed = Math.Max(48, monRect.Height / 3);
-                if (fallHeight > maxAllowed) fallHeight = maxAllowed;
+                // Auto / compact low-CPU band directly above taskbar
+                fallHeight = tbRect.Height * 2;
+                if (fallHeight < 64) fallHeight = 64;
+                if (fallHeight > 144) fallHeight = 144;
+                if (fallHeight > availableAbove) fallHeight = availableAbove;
+            }
+            else
+            {
+                fallHeight = (int)Math.Round(availableAbove * (fallHeightPercent / 100.0));
+                int minOnH = Math.Max(40, tbRect.Height);
+                if (fallHeight < minOnH) fallHeight = minOnH;
+                if (fallHeight > availableAbove) fallHeight = availableAbove;
             }
 
             NativeMethods.RECT r = new NativeMethods.RECT();
             r.Left = tbRect.Left;
             r.Right = tbRect.Right;
-            // Overlap bottom 1px onto taskbar's upper border so snowdrifts rest seamlessly ON the taskbar
             r.Bottom = tbRect.Top + 1;
             r.Top = r.Bottom - fallHeight;
             if (hasMonitor && r.Top < monRect.Top)

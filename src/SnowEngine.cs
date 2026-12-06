@@ -4,7 +4,8 @@ namespace TaskbarSnow
 {
     /// <summary>
     /// High-efficiency, zero-allocation-per-frame snow particle &amp; snowdrift simulation
-    /// supporting multiple visual styles, dynamic taskbar resizing, and premultiplied ARGB32 rendering.
+    /// supporting multiple visual styles, dynamic taskbar/fall-height resizing, sparse
+    /// dirty-rect erasure for tall fall zones, and premultiplied ARGB32 rendering.
     /// </summary>
     internal sealed class SnowEngine
     {
@@ -23,9 +24,21 @@ namespace TaskbarSnow
             public byte BlueTint;   // 0..24 slight cool tint variation
         }
 
+        private struct DirtyRect
+        {
+            public short X0;
+            public short Y0;
+            public short X1;
+            public short Y1;
+        }
+
         private const int MaxFlakesCapacity = 720;
 
         private readonly Snowflake[] _flakes = new Snowflake[MaxFlakesCapacity];
+        private readonly DirtyRect[] _prevRects = new DirtyRect[MaxFlakesCapacity];
+        private int _prevRectCount;
+        private int _prevDriftTopY;
+        private bool _forceFullClear = true;
         private int _activeFlakes;
 
         private int _width;
@@ -71,6 +84,9 @@ namespace TaskbarSnow
             _intensity = config.Intensity;
             _driftThickness = config.DriftThickness;
 
+            if (styleChanged || placementChanged || thicknessChanged)
+                _forceFullClear = true;
+
             if (_width > 0 && _height > 0)
             {
                 if (styleChanged || intensityChanged || placementChanged)
@@ -88,17 +104,20 @@ namespace TaskbarSnow
             bool firstInit = (_width == 0 || _height == 0);
             float[] oldHeight = _driftHeight;
             int oldWidth = _width;
+            int oldOverlayHeight = _height;
             float oldMaxPixels = _lastMaxDriftPixels;
 
             _width = width;
             _height = height;
             _refTaskbarHeight = Math.Max(20, referenceTaskbarHeight);
+            _forceFullClear = true;
+            _prevRectCount = 0;
+            _prevDriftTopY = height;
 
             _driftHeight = new float[width];
             _driftCap = new float[width];
             _driftNoise = new float[width];
 
-            // Generate smooth multi-frequency organic noise profile for distinct tiny snowdrifts
             float p1 = (float)(_rng.NextDouble() * Math.PI * 2.0);
             float p2 = (float)(_rng.NextDouble() * Math.PI * 2.0);
             float p3 = (float)(_rng.NextDouble() * Math.PI * 2.0);
@@ -126,7 +145,6 @@ namespace TaskbarSnow
 
             RebuildDriftCaps(false);
 
-            // Smoothly preserve & proportionally scale snowdrifts when taskbar grows/shrinks or changes DPI
             if (!firstInit && oldWidth > 0 && oldHeight.Length == oldWidth)
             {
                 float verticalRatio = (oldMaxPixels > 0.5f && _lastMaxDriftPixels > 0f)
@@ -144,13 +162,16 @@ namespace TaskbarSnow
                 }
             }
 
-            UpdateActiveFlakeCount(firstInit);
+            // Re-scatter flakes vertically if canvas height changed significantly (e.g. Fall Height slider moved)
+            bool majorHeightChange = !firstInit && Math.Abs(height - oldOverlayHeight) > Math.Max(16, oldOverlayHeight / 4);
+            UpdateActiveFlakeCount(firstInit || majorHeightChange);
         }
 
         public void ClearDrifts()
         {
             for (int x = 0; x < _driftHeight.Length; x++)
                 _driftHeight[x] = 0f;
+            _forceFullClear = true;
         }
 
         private float ComputeMaxDriftPixels()
@@ -164,7 +185,6 @@ namespace TaskbarSnow
             float maxPx = _refTaskbarHeight * maxFraction;
             float target = minPx + (maxPx - minPx) * t;
 
-            // Never exceed 44% of actual overlay canvas height
             float hardCap = _height * 0.44f;
             if (target > hardCap) target = hardCap;
             return target;
@@ -208,9 +228,10 @@ namespace TaskbarSnow
             else if (_style == SnowStyle.Crystal)
                 densityPer1000Px *= 0.85f;
 
-            // Scale slightly for taller OnTaskbar fall zone so density looks consistent
-            float heightBoost = _placement == SnowPlacement.OnTaskbar
-                ? Clamp(_height / (float)Math.Max(32, _refTaskbarHeight), 1.0f, 1.85f)
+            // Gentle sub-linear height boost so taller fall zones stay nicely filled without heavy CPU
+            float heightRatio = _height / (float)Math.Max(32, _refTaskbarHeight);
+            float heightBoost = heightRatio > 1.0f
+                ? Clamp((float)Math.Sqrt(heightRatio), 1.0f, 3.2f)
                 : 1.0f;
 
             int target = (int)Math.Round(_width * densityPer1000Px * heightBoost / 1000.0);
@@ -248,7 +269,10 @@ namespace TaskbarSnow
             if (_style == SnowStyle.Powder)
                 speedScale *= 1.25f;
 
-            // Scale flake dimensions & speed gently with taskbar height (adapts cleanly to compact/large taskbars & HiDPI)
+            // Slightly faster fall speed when falling from high up on screen so it feels natural
+            if (_height > _refTaskbarHeight * 3)
+                speedScale *= 1.25f;
+
             float dpiScale = Clamp(_refTaskbarHeight / 48.0f, 0.72f, 2.2f);
             float sizeScale = _style == SnowStyle.Powder ? 0.62f :
                               (_style == SnowStyle.Crystal ? 1.25f : 1.0f);
@@ -494,14 +518,49 @@ namespace TaskbarSnow
                 return;
 
             uint* pixels = (uint*)dibBitsPtr;
-            int totalPixels = _width * _height;
+            bool useSparseErase = !_forceFullClear && (_height > 140);
 
-            ulong* p64 = (ulong*)pixels;
-            int count64 = totalPixels >> 1;
-            for (int i = 0; i < count64; i++)
-                p64[i] = 0UL;
-            if ((totalPixels & 1) != 0)
-                pixels[totalPixels - 1] = 0U;
+            if (!useSparseErase)
+            {
+                int totalPixels = _width * _height;
+                ulong* p64 = (ulong*)pixels;
+                int count64 = totalPixels >> 1;
+                for (int i = 0; i < count64; i++)
+                    p64[i] = 0UL;
+                if ((totalPixels & 1) != 0)
+                    pixels[totalPixels - 1] = 0U;
+                _forceFullClear = false;
+            }
+            else
+            {
+                // Ultra-fast sparse erase for tall fall zones (clears only previous flake rects + drift strip!)
+                int w = _width;
+                for (int i = 0; i < _prevRectCount; i++)
+                {
+                    DirtyRect r = _prevRects[i];
+                    for (int py = r.Y0; py <= r.Y1; py++)
+                    {
+                        int row = py * w;
+                        for (int px = r.X0; px <= r.X1; px++)
+                            pixels[row + px] = 0U;
+                    }
+                }
+
+                if (_prevDriftTopY < _height)
+                {
+                    int startPx = _prevDriftTopY * w;
+                    int clearCount = (_height - _prevDriftTopY) * w;
+                    ulong* p64 = (ulong*)(pixels + startPx);
+                    int c64 = clearCount >> 1;
+                    for (int i = 0; i < c64; i++)
+                        p64[i] = 0UL;
+                    if ((clearCount & 1) != 0)
+                        pixels[startPx + clearCount - 1] = 0U;
+                }
+            }
+
+            _prevRectCount = 0;
+            _prevDriftTopY = _height;
 
             if (_driftThickness > 0)
             {
@@ -525,11 +584,29 @@ namespace TaskbarSnow
             }
         }
 
+        private void RecordDirtyRect(int x0, int y0, int x1, int y1)
+        {
+            if (_height <= 140) return;
+            if (_prevRectCount >= MaxFlakesCapacity) return;
+            if (x0 < 0) x0 = 0;
+            if (y0 < 0) y0 = 0;
+            if (x1 >= _width) x1 = _width - 1;
+            if (y1 >= _height) y1 = _height - 1;
+            if (x0 > x1 || y0 > y1) return;
+
+            _prevRects[_prevRectCount].X0 = (short)x0;
+            _prevRects[_prevRectCount].Y0 = (short)y0;
+            _prevRects[_prevRectCount].X1 = (short)x1;
+            _prevRects[_prevRectCount].Y1 = (short)y1;
+            _prevRectCount++;
+        }
+
         private unsafe void RenderSmoothDrifts(uint* pixels)
         {
             int w = _width;
             int h = _height;
             int bottomY = h - 1;
+            int minTop = h;
 
             for (int x = 0; x < w; x++)
             {
@@ -551,6 +628,7 @@ namespace TaskbarSnow
                 int yHalo = yTop - 1;
                 if (yHalo >= 0)
                 {
+                    if (yHalo < minTop) minTop = yHalo;
                     int haloA = (int)(62f * frac);
                     if (haloA > 1)
                     {
@@ -559,6 +637,10 @@ namespace TaskbarSnow
                         int b = (178 * haloA) >> 8;
                         pixels[yHalo * w + x] = ((uint)haloA << 24) | ((uint)r << 16) | ((uint)g << 8) | (uint)b;
                     }
+                }
+                else if (yTop < minTop)
+                {
+                    minTop = yTop;
                 }
 
                 if (yTop >= 0 && yTop < h)
@@ -594,14 +676,17 @@ namespace TaskbarSnow
                     pixels[y * w + x] = ((uint)a << 24) | ((uint)pr << 16) | ((uint)pg << 8) | (uint)pb;
                 }
             }
+
+            if (minTop > 0) minTop--;
+            _prevDriftTopY = minTop < 0 ? 0 : minTop;
         }
 
         private unsafe void RenderPixelDrifts(uint* pixels)
         {
-            // Retro sharp 2px quantized stepped pixel snowdrifts
             int w = _width;
             int h = _height;
             const int cell = 2;
+            int minTop = h;
 
             for (int bx = 0; bx < w; bx += cell)
             {
@@ -615,13 +700,17 @@ namespace TaskbarSnow
                 int xEnd = bx + cell;
                 if (xEnd > w) xEnd = w;
 
-                // 1px dark-blue retro outline directly above drift
                 if (yStart > 0)
                 {
+                    if (yStart - 1 < minTop) minTop = yStart - 1;
                     uint rim = (96U << 24) | (38U << 16) | (54U << 8) | 74U;
                     int row = (yStart - 1) * w;
                     for (int x = bx; x < xEnd; x++)
                         pixels[row + x] = rim;
+                }
+                else
+                {
+                    minTop = 0;
                 }
 
                 for (int y = yStart; y < h; y++)
@@ -629,26 +718,27 @@ namespace TaskbarSnow
                     int distFromTop = y - yStart;
                     uint col;
                     if (distFromTop < cell)
-                        col = 0xFAFFFFFFU; // Crisp pure snow highlight
+                        col = 0xFAFFFFFFU;
                     else if (distFromTop < cell * 3)
-                        col = 0xF0DCEBFAU; // Soft icy retro midtone (premultiplied ~240)
+                        col = 0xF0DCEBFAU;
                     else
-                        col = 0xE8B8D0E8U; // Cool shadow base
+                        col = 0xE8B8D0E8U;
 
                     int row = y * w;
                     for (int x = bx; x < xEnd; x++)
                         pixels[row + x] = col;
                 }
             }
+
+            if (minTop > 0) minTop--;
+            _prevDriftTopY = minTop < 0 ? 0 : minTop;
         }
 
         private unsafe void RenderSoftFlakes(uint* pixels)
         {
             int w = _width;
             int h = _height;
-            float fadeZone = _placement == SnowPlacement.OnTaskbar
-                ? Math.Min(24f, h * 0.30f)
-                : Math.Min(11f, h * 0.24f);
+            float fadeZone = Math.Min(36f, h * 0.24f);
 
             for (int i = 0; i < _activeFlakes; i++)
             {
@@ -675,6 +765,9 @@ namespace TaskbarSnow
                 if (maxX >= w) maxX = w - 1;
                 if (minY < 0) minY = 0;
                 if (maxY >= h) maxY = h - 1;
+                if (minX > maxX || minY > maxY) continue;
+
+                RecordDirtyRect(minX, minY, maxX, maxY);
 
                 int flakeR = 255 - (f.BlueTint >> 1);
                 int flakeG = 255 - (f.BlueTint >> 2);
@@ -713,9 +806,7 @@ namespace TaskbarSnow
         {
             int w = _width;
             int h = _height;
-            float fadeZone = _placement == SnowPlacement.OnTaskbar
-                ? Math.Min(22f, h * 0.28f)
-                : Math.Min(9f, h * 0.20f);
+            float fadeZone = Math.Min(32f, h * 0.22f);
 
             for (int i = 0; i < _activeFlakes; i++)
             {
@@ -733,6 +824,8 @@ namespace TaskbarSnow
                 int y0 = (int)Math.Floor(f.Y);
                 int srcA = (int)(f.BaseAlpha * entryFade);
                 if (srcA <= 4) continue;
+
+                RecordDirtyRect(x0, y0, x0 + sz - 1, y0 + sz - 1);
 
                 int r = 255 - (f.BlueTint >> 1);
                 int g = 255 - (f.BlueTint >> 2);
@@ -757,9 +850,7 @@ namespace TaskbarSnow
         {
             int w = _width;
             int h = _height;
-            float fadeZone = _placement == SnowPlacement.OnTaskbar
-                ? Math.Min(24f, h * 0.30f)
-                : Math.Min(11f, h * 0.24f);
+            float fadeZone = Math.Min(36f, h * 0.24f);
 
             for (int i = 0; i < _activeFlakes; i++)
             {
@@ -772,7 +863,6 @@ namespace TaskbarSnow
                     if (entryFade > 1.0f) entryFade = 1.0f;
                 }
 
-                // Subtle crystal twinkle
                 float twinkle = 0.78f + 0.22f * (float)Math.Sin(_elapsedTime * 4.5f + f.Phase * 3.0f);
                 int coreA = (int)(f.BaseAlpha * entryFade * twinkle);
                 if (coreA <= 4) continue;
@@ -781,10 +871,10 @@ namespace TaskbarSnow
                 int cy = (int)Math.Round(f.Y);
                 int arm = f.Layer == 0 ? 1 : (f.Layer == 1 ? 2 : 3);
 
-                // Bright center
+                RecordDirtyRect(cx - arm, cy - arm, cx + arm, cy + arm);
+
                 PlotSafe(pixels, w, h, cx, cy, 255, 255, 255, coreA);
 
-                // Horizontal & vertical crystal arms
                 for (int d = 1; d <= arm; d++)
                 {
                     int armA = (int)(coreA * (1.0f - d / (float)(arm + 1.2f)));
@@ -794,7 +884,6 @@ namespace TaskbarSnow
                     PlotSafe(pixels, w, h, cx, cy + d, 232, 246, 255, armA);
                 }
 
-                // Diagonal sparkle tips on medium/near crystals
                 if (arm >= 2)
                 {
                     int diagA = (int)(coreA * 0.52f);

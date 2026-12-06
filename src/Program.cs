@@ -17,11 +17,13 @@ namespace TaskbarSnow
         private readonly IntPtr _hInstance;
         private readonly NativeMethods.WndProcDelegate _controllerWndProc;
         private readonly NativeMethods.WndProcDelegate _overlayWndProc;
+        private readonly NativeMethods.WinEventDelegate _winEventProc;
         private readonly AppConfig _config;
         private readonly List<TaskbarOverlay> _overlays = new List<TaskbarOverlay>();
         private readonly StringBuilder _classNameBuf = new StringBuilder(128);
 
         private IntPtr _controllerHwnd;
+        private IntPtr _winEventHook;
         private TrayManager _tray;
         private SettingsWindow _settingsWindow;
         private uint _wmTaskbarCreated;
@@ -111,6 +113,7 @@ namespace TaskbarSnow
             _config = AppConfig.Load();
             _controllerWndProc = ControllerWndProc;
             _overlayWndProc = OverlayWndProc;
+            _winEventProc = OnSystemWinEvent;
             NativeMethods.QueryPerformanceFrequency(out _qpcFreq);
             if (_qpcFreq <= 0) _qpcFreq = 10000000;
             NativeMethods.QueryPerformanceCounter(out _lastQpc);
@@ -138,6 +141,16 @@ namespace TaskbarSnow
                 return false;
 
             NativeMethods.WTSRegisterSessionNotification(_controllerHwnd, NativeMethods.NOTIFY_FOR_THIS_SESSION);
+
+            // Lightweight out-of-context WinEventHook: immediately keeps snow overlay above taskbar
+            // whenever user clicks the taskbar, switches focus, or opens/closes popups (0% idle CPU)
+            _winEventHook = NativeMethods.SetWinEventHook(
+                NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                NativeMethods.EVENT_SYSTEM_CAPTUREEND,
+                IntPtr.Zero,
+                _winEventProc,
+                0, 0,
+                NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
 
             _tray = new TrayManager(_controllerHwnd, _config.Language);
             _settingsWindow = new SettingsWindow(
@@ -198,8 +211,21 @@ namespace TaskbarSnow
                 _overlays[i].ClearDrifts();
         }
 
+        private void OnSystemWinEvent(
+            IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+            int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
+        {
+            if (IsEffectivelyPaused()) return;
+            for (int i = 0; i < _overlays.Count; i++)
+                _overlays[i].EnsureAboveTaskbar();
+        }
+
         private IntPtr OverlayWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
         {
+            if (msg == NativeMethods.WM_NCHITTEST)
+                return NativeMethods.HTTRANSPARENT;
+            if (msg == NativeMethods.WM_MOUSEACTIVATE)
+                return NativeMethods.MA_NOACTIVATE;
             return NativeMethods.DefWindowProcW(hWnd, msg, wParam, lParam);
         }
 
@@ -496,7 +522,12 @@ namespace TaskbarSnow
                 string cls = _classNameBuf.ToString();
                 if (cls == "Progman" || cls == "WorkerW" ||
                     cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd" ||
-                    cls == "Windows.UI.Core.CoreWindow")
+                    cls == "Windows.UI.Core.CoreWindow" ||
+                    cls == "Xaml_WindowedPopupClass" ||
+                    cls == "TopLevelWindowForOverflowXamlIsland" ||
+                    cls == "TaskListThumbnailWnd" ||
+                    cls == "NotifyIconOverflowWindow" ||
+                    cls == "TaskbarSnow_RawSettingsWnd")
                     return;
             }
 
@@ -591,6 +622,12 @@ namespace TaskbarSnow
         {
             if (_disposed) return;
             _disposed = true;
+
+            if (_winEventHook != IntPtr.Zero)
+            {
+                NativeMethods.UnhookWinEvent(_winEventHook);
+                _winEventHook = IntPtr.Zero;
+            }
 
             if (_controllerHwnd != IntPtr.Zero)
             {
