@@ -79,7 +79,7 @@ Download `TaskbarSnow.exe` from the [Releases](../../releases) page and double-c
 Every Windows 10 and Windows 11 PC already includes the compiler needed to build TaskbarSnow — no Visual Studio or SDK downloads required:
 
 ```powershell
-git clone https://github.com/<your-username>/TaskbarSnow.git
+git clone https://github.com/spadamy/TaskbarSnow.git
 cd TaskbarSnow
 .\build.ps1
 ```

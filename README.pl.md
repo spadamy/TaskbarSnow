@@ -77,7 +77,7 @@ Pobierz `TaskbarSnow.exe` z zakładki [Releases](../../releases) i uruchom podw�
 Każdy system Windows 10 i Windows 11 ma już wbudowany kompilator `csc.exe` — nie trzeba instalować Visual Studio ani żadnego SDK:
 
 ```powershell
-git clone https://github.com/<twoj-nick>/TaskbarSnow.git
+git clone https://github.com/spadamy/TaskbarSnow.git
 cd TaskbarSnow
 .\build.ps1
 ```

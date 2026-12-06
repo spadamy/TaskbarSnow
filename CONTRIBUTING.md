@@ -14,7 +14,7 @@ TaskbarSnow is designed around three strict principles:
 
 1. Clone the repository:
    ```powershell
-   git clone https://github.com/<your-username>/TaskbarSnow.git
+   git clone https://github.com/spadamy/TaskbarSnow.git
    cd TaskbarSnow
    ```
 2. Build with PowerShell or Command Prompt:
