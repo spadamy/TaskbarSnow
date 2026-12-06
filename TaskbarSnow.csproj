@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>src\app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('assets\icon.ico')">assets\icon.ico</ApplicationIcon>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Optimize>true</Optimize>
+    <PublishSingleFile>true</PublishSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\AssemblyInfo.cs" />
+    <Compile Include="src\NativeMethods.cs" />
+    <Compile Include="src\AppIcon.cs" />
+    <Compile Include="src\Config.cs" />
+    <Compile Include="src\SnowEngine.cs" />
+    <Compile Include="src\TaskbarOverlay.cs" />
+    <Compile Include="src\TrayManager.cs" />
+    <Compile Include="src\Program.cs" />
+  </ItemGroup>
+</Project>

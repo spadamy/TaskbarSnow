@@ -1,0 +1,43 @@
+@echo off
+setlocal
+
+set "CSC=%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+if not exist "%CSC%" (
+    echo [ERROR] Built-in Windows C# compiler not found at: %CSC%
+    exit /b 1
+)
+
+if not exist "dist" mkdir "dist"
+
+set "ICON_FLAG="
+if exist "assets\icon.ico" (
+    set "ICON_FLAG=/win32icon:assets\icon.ico"
+)
+
+echo Building TaskbarSnow.exe ...
+"%CSC%" ^
+    /nologo ^
+    /target:winexe ^
+    /platform:anycpu ^
+    /optimize+ ^
+    /unsafe ^
+    /debug- ^
+    /win32manifest:src\app.manifest ^
+    %ICON_FLAG% ^
+    /out:dist\TaskbarSnow.exe ^
+    src\AssemblyInfo.cs ^
+    src\NativeMethods.cs ^
+    src\AppIcon.cs ^
+    src\Config.cs ^
+    src\SnowEngine.cs ^
+    src\TaskbarOverlay.cs ^
+    src\TrayManager.cs ^
+    src\Program.cs
+
+if errorlevel 1 (
+    echo [ERROR] Build failed.
+    exit /b 1
+)
+
+echo [OK] Built successfully: dist\TaskbarSnow.exe
+endlocal
