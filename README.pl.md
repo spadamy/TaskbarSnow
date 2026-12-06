@@ -86,20 +86,25 @@ Gotowy program pojawi się w `dist\TaskbarSnow.exe`.
 
 ---
 
-## Sterowanie (ikona w zasobniku systemowym)
+## Jak otworzyć ustawienia i sterować programem
 
-Kliknij prawym przyciskiem ikonę płatka śniegu przy zegarze (lub **kliknij dwukrotnie**, aby szybko wstrzymać/wznowić śnieg):
+Domyślnie po uruchomieniu odpala się **sam śnieg**. Okno **Ustawień** otworzysz na 3 sposoby:
 
-- **Pause / Resume Snow** — wstrzymuje animację i ukrywa śnieg (0% CPU)
-- **Clear Snowdrifts** — czyści zgromadzone zaspy
-- **Snow Intensity** — intensywność opadów: `Light` / `Normal` / `Blizzard`
-- **Snowdrift Height** — wysokość zasp: `Tiny` / `Small` / `Medium`
-- **Performance Mode** — limit klatek: `20 FPS (Ultra-Eco)` / `30 FPS (Balanced)`
-- **Cursor Breeze Effect** — włącza/wyłącza podmuch kursora
-- **Auto-Pause on Fullscreen** — automatyczna pauza w trybie pełnoekranowym
-- **All Monitor Taskbars** — śnieg na wszystkich monitorach
-- **Start with Windows** — automatyczne uruchamianie wraz z systemem Windows
-- **Exit TaskbarSnow** — bezpieczne zamknięcie programu
+1. **Kliknij lewym przyciskiem myszy** niebieską ikonę płatka śniegu w zasobniku systemowym przy zegarze (jeśli jest schowana, kliknij najpierw strzałkę `^`).
+2. **Kliknij prawym przyciskiem myszy** ikonę płatka śniegu → **Ustawienia...**
+3. **Uruchom ponownie `TaskbarSnow.exe`**, gdy program już działa w tle (albo uruchom z flagą `TaskbarSnow.exe --settings`).
+
+> Wszystkie zmiany działają **na żywo** i zapisują się automatycznie w `%APPDATA%\TaskbarSnow\config.ini`. Zamknięcie okna ustawień (`X`, `ZAMKNIJ` lub `Esc`) tylko chowa panel — aby całkowicie wyłączyć program, kliknij prawym ikonę w zasobniku i wybierz **Zakończ TaskbarSnow**.
+
+### Co zmienisz w ustawieniach
+
+- **Język:** 12 wbudowanych języków (`PL`, `EN`, `RU`, `UK`, `DE`, `FR`, `ES`, `PT`, `CN`, `TW`, `JP`, `HI`)
+- **Tryb efektu:** `Śnieg` (domyślny) · `Lampki` · `Oba` (z osobnymi zakładkami dla opcji śniegu i lampek)
+- **Opcje śniegu:** położenie (`W pasku` / `Na pasku`), styl (`Miękki` / `Piksel` / `Kryształ` / `Pyłek`), intensywność, grubość zasp (`0–100%`) i wysokość opadu (`Auto – 100% ekranu`)
+- **Opcje lampek:** kolory (`Klasyk` / `Ciepłe` / `Zimowe` / `Neon`), animacja (`Błyski` / `Fala` / `Zmienne` / `Stałe`), moc światła, ilość lampek i szybkość animacji
+- **Zamrożenie paska:** `0–100%` (szron na krawędziach i rogach, `0%` CPU w trakcie działania)
+- **Płynność:** `10 – 120 FPS` (precyzja co 1 jednostkę — suwak, przyciski `[-]`/`[+]` lub kółko myszy)
+- **Opcje systemowe:** podmuch kursora, pauza w pełnym ekranie, wszystkie monitory, Eco 20 FPS na baterii, uruchamianie z Windows
 
 ---
 

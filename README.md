@@ -90,22 +90,27 @@ The compiled binary will be created at `dist\TaskbarSnow.exe`.
 
 ---
 
-## System Tray Controls
+## How to Open Settings & Controls
 
-Right-click the snowflake icon in the Windows system tray (or **double-click** to quickly pause/resume):
+TaskbarSnow starts quietly with **snow only** by default. You can open the **Settings window** in any of 3 ways:
 
-| Option | Description |
+1. **Left-click** the blue snowflake icon in the Windows system tray (near the clock — if hidden, click the `^` arrow first).
+2. **Right-click** the snowflake icon → **Settings...**
+3. **Run `TaskbarSnow.exe` a second time** while it is already running (or launch it with `TaskbarSnow.exe --settings`).
+
+> All changes apply **live** and are automatically saved to `%APPDATA%\TaskbarSnow\config.ini`. Closing the settings window (`X`, `Close`, or `Esc`) keeps the effect running in the background — to exit completely, right-click the tray icon and choose **Exit TaskbarSnow**.
+
+### Settings Overview
+
+| Section | Options |
 | --- | --- |
-| **Pause / Resume Snow** | Temporarily pauses animation and hides overlays (0% CPU) |
-| **Clear Snowdrifts** | Sweeps away accumulated snowdrifts so they build fresh |
-| **Snow Intensity** | `Light` · `Normal` · `Blizzard` |
-| **Snowdrift Height** | `Tiny (Subtle)` · `Small (Default)` · `Medium (Cozy)` |
-| **Performance Mode** | `20 FPS (Ultra-Eco)` · `30 FPS (Balanced)` |
-| **Cursor Breeze Effect** | Toggle gentle mouse swirl interaction on the taskbar |
-| **Auto-Pause on Fullscreen** | Automatically hides & pauses snow during fullscreen apps/games |
-| **All Monitor Taskbars** | Enable/disable snow on secondary monitor taskbars |
-| **Start with Windows** | Adds/removes TaskbarSnow from `HKCU\...\Run` |
-| **Exit TaskbarSnow** | Cleanly removes overlays and exits |
+| **Language** | 12 languages: `PL` · `EN` · `RU` · `UK` · `DE` · `FR` · `ES` · `PT` · `CN` · `TW` · `JP` · `HI` |
+| **Effect Mode** | `Snow` (default) · `Lights` · `Both` (with dedicated Snow/Lights sub-tabs) |
+| **Snow Options** | Placement (`In Taskbar` / `On Taskbar`), Style (`Soft` / `Pixel` / `Crystal` / `Powder`), Intensity (`Light` / `Normal` / `Heavy` / `Blizzard`), Drift Thickness (`0–100%`), Fall Height (`Auto – 100% Full Screen`) |
+| **Lights Options** | Palette (`Classic` / `Warm` / `Icy` / `Neon`), Animation (`Twinkle` / `Wave` / `Alternate` / `Steady`), Light Brightness (`10–100%`), Bulb Density (`10–100%`), Animation Speed (`10–100%`) |
+| **Taskbar Frost** | `0% (Off) – 100%` frozen-glass edge frost (0% CPU during animation) |
+| **Smoothness (FPS)** | `10 – 120 FPS` (1-unit precision via drag, `[-]`/`[+]` buttons, or mouse wheel) |
+| **System Options** | Cursor breeze, Fullscreen auto-pause, All monitors, Eco 20 FPS on battery, Start with Windows |
 
 ---
 
