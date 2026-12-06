@@ -2,6 +2,7 @@
 
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Free to Use](https://img.shields.io/badge/Free%20to%20Use-100%25%20Open%20Source-success)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-None-brightgreen)](#why-so-lightweight)
 [![Size](https://img.shields.io/badge/Binary-~130%20KB-informational)](#performance-benchmarks)
 
@@ -162,4 +163,4 @@ TaskbarSnow/
 
 ## License
 
-Released under the [MIT License](LICENSE).
+**TaskbarSnow is 100% free to use, modify, and share** (no ads, no paywalls, no telemetry) under the [MIT License](LICENSE).

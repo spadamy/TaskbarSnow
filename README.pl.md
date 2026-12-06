@@ -2,6 +2,7 @@
 
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#wymagania)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Free to Use](https://img.shields.io/badge/Free%20to%20Use-100%25%20Darmowy-success)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Zale%C5%BCno%C5%9Bci-Brak-brightgreen)](#dlaczego-tak-ma%C5%82o-obci%C4%85%C5%BCa-komputer)
 [![Size](https://img.shields.io/badge/Plik%20EXE-~130%20KB-informational)](#wydajno%C5%9B%C4%87-i-obci%C4%85%C5%BCenie)
 
@@ -126,4 +127,4 @@ Domyślnie po uruchomieniu odpala się **sam śnieg**. Okno **Ustawień** otworz
 
 ## Licencja
 
-Projekt udostępniony na licencji [MIT](LICENSE).
+**TaskbarSnow jest w 100% darmowy do użytku, modyfikacji i udostępniania** (bez reklam, płatnych funkcji i telemetrii) na licencji [MIT](LICENSE).
