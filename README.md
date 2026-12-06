@@ -3,7 +3,7 @@
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-None-brightgreen)](#why-so-lightweight)
-[![Size](https://img.shields.io/badge/Binary-~110%20KB-informational)](#performance-benchmarks)
+[![Size](https://img.shields.io/badge/Binary-~118%20KB-informational)](#performance-benchmarks)
 
 > 🌐 **Language:** **English** | [Polski (README.pl.md)](README.pl.md)
 
@@ -15,6 +15,7 @@
 
 ## Features
 
+- **Christmas Lights Mode (`Snow` / `Lights` / `Both`)** — Festive draped catenary garland along the taskbar with glowing multi-color bulbs, warm breathing pulse, periodic bright star-flash sparkles, and cursor-brush shimmer (~`0.17 ms/frame`, `0` GC). Can run standalone or combined with snow & frost!
 - **Taskbar Frost / Freeze Effect (0% CPU)** — Procedural frozen-glass ice crystals, branching corner dendrites, and fine crystalline frost grain clinging organically to the taskbar edges (`0% – 100%` slider). Rendered once on a static layered surface for **0.00 ms/frame** animation cost!
 - **4 Visual Snow Styles** — Switch live between **Soft** (smooth anti-aliased flakes), **Pixel** (crisp retro pixel flakes & stepped drifts), **Crystal** (twinkling snow stars), and **Powder** (fine fast-drifting snow dust).
 - **In Taskbar or On Taskbar Placement** — Choose whether snow falls **inside** the taskbar (accumulating along its bottom edge) or **onto** the taskbar from above (accumulating along its top edge).
@@ -30,6 +31,12 @@
   - Optional automatic step-down to 20 FPS on laptop battery power.
   - Automatically recovers if `explorer.exe` restarts.
 - **Multi-Monitor & HiDPI Ready** — Supports primary (`Shell_TrayWnd`) and secondary (`Shell_SecondaryTrayWnd`) taskbars with Per-Monitor DPI Awareness V2.
+
+### Christmas Lights & Full Winter Combo
+
+Festive draped Christmas lights garland with occasional bright star-flash sparkles (standalone `Lights` mode and combined `Both` mode with snow + frost):
+
+![TaskbarSnow Christmas Lights Mode](assets/lights-preview.png)
 
 ### Frozen Taskbar Effect
 
@@ -53,8 +60,8 @@ Because TaskbarSnow renders **only** the narrow taskbar strip (e.g., `1920 × 48
 
 | Metric (1920 × 48 In-Taskbar / 1920 × 96 On-Taskbar) | Measured Result |
 | --- | --- |
-| Executable size (`TaskbarSnow.exe`) | **~110 KB** (single file, icon, raw UI, frost & 12 languages) |
-| Avg frame time (`Update` + `Render`, Soft / Pixel / 100% Full Height) | **0.11–0.18 ms** / **0.07 ms** / **0.11 ms** (sparse dirty-erase) |
+| Executable size (`TaskbarSnow.exe`) | **~118 KB** (single file, icon, raw UI, snow, lights, frost & 12 languages) |
+| Avg frame time (`Snow` / `Pixel` / `Lights` / `100%` Height) | **0.11–0.18 ms** / **0.07 ms** / **0.17 ms** / **0.11 ms** |
 | CPU usage @ 30 FPS (single-core / 8-core total) | **~0.34–0.53% / ~0.04–0.07%** |
 | GC Gen0 collections during rendering | **0** |
 | Managed heap allocation per frame | **0 bytes** |
@@ -120,6 +127,7 @@ TaskbarSnow/
 │   ├── NativeMethods.cs    # Win32 P/Invoke definitions
 │   ├── SnowEngine.cs       # Zero-allocation snow physics, Gaussian drift accumulation & ARGB32 renderer
 │   ├── FrostRenderer.cs    # Procedural frozen-glass edge frost, ice grain & dendritic branches (0% anim CPU)
+│   ├── LightsEngine.cs     # Festive draped Christmas lights garland with breathing glow & star-flash sparkles
 │   ├── TaskbarOverlay.cs   # Per-taskbar layered click-through window & dynamic resize tracker
 │   ├── SettingsWindow.cs   # Raw sharp-edged native Win32 settings UI (DWMWCP_DONOTROUND)
 │   ├── TrayManager.cs      # Native Win32 system tray icon & context menu

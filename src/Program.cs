@@ -354,6 +354,16 @@ namespace TaskbarSnow
                     ClearAllDrifts();
                     break;
 
+                case TrayManager.CmdModeSnow:
+                    SetMode(EffectMode.Snow);
+                    break;
+                case TrayManager.CmdModeLights:
+                    SetMode(EffectMode.Lights);
+                    break;
+                case TrayManager.CmdModeBoth:
+                    SetMode(EffectMode.Both);
+                    break;
+
                 case TrayManager.CmdPlaceIn:
                     _config.Placement = SnowPlacement.InTaskbar;
                     _config.Save();
@@ -390,6 +400,14 @@ namespace TaskbarSnow
                     NativeMethods.DestroyWindow(_controllerHwnd);
                     break;
             }
+        }
+
+        private void SetMode(EffectMode mode)
+        {
+            _config.Mode = mode;
+            _config.Save();
+            OnConfigChangedLive();
+            if (_settingsWindow != null) _settingsWindow.RefreshIfVisible();
         }
 
         private void SetStyle(SnowStyle style)

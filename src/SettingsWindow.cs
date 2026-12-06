@@ -12,7 +12,7 @@ namespace TaskbarSnow
     {
         private const string WindowClassName = "TaskbarSnow_RawSettingsWnd";
         private const int BaseClientWidth = 468;
-        private const int BaseClientHeight = 706;
+        private const int BaseClientHeight = 736;
 
         // Raw monochrome palette (COLORREF = 0x00BBGGRR)
         private const uint ColBg = 0x00121212;
@@ -68,7 +68,7 @@ namespace TaskbarSnow
             public NativeMethods.RECT Rect;
         }
 
-        private readonly ControlRect[] _hitRects = new ControlRect[56];
+        private readonly ControlRect[] _hitRects = new ControlRect[64];
         private int _hitCount;
         private NativeMethods.RECT _rcDriftSlider;
         private NativeMethods.RECT _rcFallHeightSlider;
@@ -77,6 +77,9 @@ namespace TaskbarSnow
 
         // Control IDs
         private const int IdLangBase = 100; // 100..111 (12 languages)
+        private const int IdModeSnow = 60;
+        private const int IdModeLights = 61;
+        private const int IdModeBoth = 62;
         private const int IdPlaceIn = 1;
         private const int IdPlaceOn = 2;
         private const int IdStyleSoft = 10;
@@ -436,6 +439,19 @@ namespace TaskbarSnow
 
             switch (hit)
             {
+                case IdModeSnow:
+                    _config.Mode = EffectMode.Snow;
+                    NotifyChanged();
+                    break;
+                case IdModeLights:
+                    _config.Mode = EffectMode.Lights;
+                    NotifyChanged();
+                    break;
+                case IdModeBoth:
+                    _config.Mode = EffectMode.Both;
+                    NotifyChanged();
+                    break;
+
                 case IdPlaceIn:
                     _config.Placement = SnowPlacement.InTaskbar;
                     NotifyChanged();
@@ -763,48 +779,57 @@ namespace TaskbarSnow
 
             // 00. Language Selector (6x2 sharp ISO button grid)
             DrawSectionLabel(dc, pad, y, contentW, tr.SecLanguage, tr.NativeName);
-            y += S(18);
-            DrawLanguageGrid(dc, pad, y, contentW, S(24));
-            y += S(58);
+            y += S(17);
+            DrawLanguageGrid(dc, pad, y, contentW, S(23));
+            y += S(54);
 
-            // 01. Placement: IN TASKBAR vs ON TASKBAR
+            // 01. Effect Mode: SNOW / LIGHTS / BOTH
+            DrawSectionLabel(dc, pad, y, contentW, tr.SecMode, Localization.GetModeName(tr, _config.Mode));
+            y += S(17);
+            DrawSegmentedRow(dc, pad, y, contentW, S(26),
+                new string[] { tr.ModeSnow, tr.ModeLights, tr.ModeBoth },
+                new int[] { IdModeSnow, IdModeLights, IdModeBoth },
+                (int)_config.Mode);
+            y += S(35);
+
+            // 02. Placement: IN TASKBAR vs ON TASKBAR
             DrawSectionLabel(dc, pad, y, contentW, tr.SecPlacement,
                 _config.Placement == SnowPlacement.OnTaskbar ? tr.HintOnTaskbar : tr.HintInTaskbar);
-            y += S(18);
-            DrawSegmentedRow(dc, pad, y, contentW, S(28),
+            y += S(17);
+            DrawSegmentedRow(dc, pad, y, contentW, S(26),
                 new string[] { tr.PlaceIn, tr.PlaceOn },
                 new int[] { IdPlaceIn, IdPlaceOn },
                 _config.Placement == SnowPlacement.InTaskbar ? 0 : 1);
-            y += S(38);
+            y += S(35);
 
-            // 02. Snow Style
+            // 03. Snow Style
             DrawSectionLabel(dc, pad, y, contentW, tr.SecStyle, Localization.GetStyleName(tr, _config.Style));
-            y += S(18);
-            DrawSegmentedRow(dc, pad, y, contentW, S(28),
+            y += S(17);
+            DrawSegmentedRow(dc, pad, y, contentW, S(26),
                 new string[] { tr.StyleSoft, tr.StylePixel, tr.StyleCrystal, tr.StylePowder },
                 new int[] { IdStyleSoft, IdStylePixel, IdStyleCrystal, IdStylePowder },
                 (int)_config.Style);
-            y += S(38);
+            y += S(35);
 
-            // 03. Snow Intensity
+            // 04. Snow Intensity
             DrawSectionLabel(dc, pad, y, contentW, tr.SecIntensity, Localization.GetIntensityName(tr, _config.Intensity));
-            y += S(18);
-            DrawSegmentedRow(dc, pad, y, contentW, S(28),
+            y += S(17);
+            DrawSegmentedRow(dc, pad, y, contentW, S(26),
                 new string[] { tr.IntLight, tr.IntNormal, tr.IntHeavy, tr.IntBlizzard },
                 new int[] { IdIntLight, IdIntNormal, IdIntHeavy, IdIntBlizzard },
                 (int)_config.Intensity);
-            y += S(40);
+            y += S(36);
 
-            // 04. Drift Thickness Slider (0..100%, 1% precision + [-]/[+] buttons)
+            // 05. Drift Thickness Slider (0..100%, 1% precision + [-]/[+] buttons)
             string driftTag = _config.DriftThickness == 0
                 ? ("0% [" + tr.OffTag + "]")
                 : (_config.DriftThickness + "%");
             DrawSectionLabel(dc, pad, y, contentW, tr.SecDrift, driftTag);
-            y += S(18);
-            _rcDriftSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdDriftDec, IdDriftSlider, IdDriftInc, _config.DriftThickness / 100.0f);
-            y += S(34);
+            y += S(17);
+            _rcDriftSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdDriftDec, IdDriftSlider, IdDriftInc, _config.DriftThickness / 100.0f);
+            y += S(31);
 
-            // 05. Fall Height Slider (0% Auto/Bar .. 100% Full Screen, 1% precision + px readout + [-]/[+] buttons)
+            // 06. Fall Height Slider (0% Auto/Bar .. 100% Full Screen, 1% precision + px readout + [-]/[+] buttons)
             int scrH = Math.Max(200, NativeMethods.GetSystemMetrics(1));
             int approxPx = (int)Math.Round(scrH * (_config.FallHeightPercent / 100.0));
             string fallTag = _config.FallHeightPercent == 0
@@ -813,30 +838,30 @@ namespace TaskbarSnow
                     ? ("100% [" + tr.FallFull + "]")
                     : (_config.FallHeightPercent + "% (~" + approxPx + "px)"));
             DrawSectionLabel(dc, pad, y, contentW, tr.SecFallHeight, fallTag);
-            y += S(18);
-            _rcFallHeightSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdFallDec, IdFallHeightSlider, IdFallInc, _config.FallHeightPercent / 100.0f);
-            y += S(34);
+            y += S(17);
+            _rcFallHeightSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdFallDec, IdFallHeightSlider, IdFallInc, _config.FallHeightPercent / 100.0f);
+            y += S(31);
 
-            // 06. Taskbar Frost Effect Slider (0..100%, 1% precision + [-]/[+] buttons)
+            // 07. Taskbar Frost Effect Slider (0..100%, 1% precision + [-]/[+] buttons)
             string frostTag = _config.FrostLevel == 0
                 ? ("0% [" + tr.OffTag + "]")
                 : (_config.FrostLevel + "%");
             DrawSectionLabel(dc, pad, y, contentW, tr.SecFrost, frostTag);
-            y += S(18);
-            _rcFrostSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdFrostDec, IdFrostSlider, IdFrostInc, _config.FrostLevel / 100.0f);
-            y += S(34);
+            y += S(17);
+            _rcFrostSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdFrostDec, IdFrostSlider, IdFrostInc, _config.FrostLevel / 100.0f);
+            y += S(31);
 
-            // 07. Smoothness / FPS Slider (10..120 FPS, 1 FPS precision + [-]/[+] buttons)
+            // 08. Smoothness / FPS Slider (10..120 FPS, 1 FPS precision + [-]/[+] buttons)
             string fpsMode = _config.TargetFps <= 20 ? tr.FpsEco : (_config.TargetFps <= 35 ? tr.FpsBalanced : tr.FpsSmooth);
             DrawSectionLabel(dc, pad, y, contentW, tr.SecFps, _config.TargetFps + " FPS [" + fpsMode + "]");
-            y += S(18);
-            _rcFpsSlider = DrawRawSliderRow(dc, pad, y, contentW, S(22), IdFpsDec, IdFpsSlider, IdFpsInc, (_config.TargetFps - 10.0f) / 110.0f);
-            y += S(36);
+            y += S(17);
+            _rcFpsSlider = DrawRawSliderRow(dc, pad, y, contentW, S(21), IdFpsDec, IdFpsSlider, IdFpsInc, (_config.TargetFps - 10.0f) / 110.0f);
+            y += S(33);
 
-            // 06. System Options (sharp square checkboxes)
+            // 09. System Options (sharp square checkboxes)
             DrawSectionLabel(dc, pad, y, contentW, tr.SecOptions, "");
-            y += S(18);
-            int optH = S(92);
+            y += S(17);
+            int optH = S(86);
             NativeMethods.RECT rcOpt = MakeRect(pad, y, contentW, optH);
             FillBox(dc, rcOpt, ColPanel);
             FrameBox(dc, rcOpt, ColBorder);
@@ -844,9 +869,9 @@ namespace TaskbarSnow
             int colW = (contentW - S(20)) / 2;
             int col1X = pad + S(10);
             int col2X = pad + S(14) + colW;
-            int row1Y = y + S(9);
-            int row2Y = y + S(36);
-            int row3Y = y + S(63);
+            int row1Y = y + S(7);
+            int row2Y = y + S(33);
+            int row3Y = y + S(59);
 
             DrawRawCheckbox(dc, MakeRect(col1X, row1Y, colW, S(22)), IdChkBreeze, tr.OptBreeze, _config.MouseBreeze);
             DrawRawCheckbox(dc, MakeRect(col2X, row1Y, colW, S(22)), IdChkFullscreen, tr.OptFullscreen, _config.PauseOnFullscreen);
@@ -854,12 +879,12 @@ namespace TaskbarSnow
             DrawRawCheckbox(dc, MakeRect(col2X, row2Y, colW, S(22)), IdChkEcoBattery, tr.OptEcoBattery, _config.EcoOnBattery);
             DrawRawCheckbox(dc, MakeRect(col1X, row3Y, contentW - S(20), S(22)), IdChkStartup, tr.OptStartup, AppConfig.IsStartupEnabled());
 
-            y += optH + S(14);
+            y += optH + S(12);
 
             // Bottom action bar
             int gap = S(8);
             int btnW = (contentW - gap * 2) / 3;
-            int btnH = S(32);
+            int btnH = S(30);
             bool paused = _getPausedState != null && _getPausedState();
 
             DrawRawButton(dc, MakeRect(pad, y, btnW, btnH), IdBtnClear, tr.BtnClear, false, false);

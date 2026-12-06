@@ -5,6 +5,13 @@ using Microsoft.Win32;
 
 namespace TaskbarSnow
 {
+    internal enum EffectMode
+    {
+        Snow = 0,       // Falling snow & tiny snowdrifts
+        Lights = 1,     // Festive Christmas lights garland on the taskbar
+        Both = 2        // Snow + Christmas lights together
+    }
+
     internal enum SnowStyle
     {
         Soft = 0,       // Smooth anti-aliased fluffy flakes
@@ -37,6 +44,7 @@ namespace TaskbarSnow
         private const string AppName = "TaskbarSnow";
 
         public AppLanguage Language = Localization.DetectSystemLanguage();
+        public EffectMode Mode = EffectMode.Snow;
         public SnowStyle Style = SnowStyle.Soft;
         public SnowPlacement Placement = SnowPlacement.InTaskbar;
         public SnowIntensity Intensity = SnowIntensity.Normal;
@@ -86,6 +94,12 @@ namespace TaskbarSnow
                     if (string.Equals(key, "Language", StringComparison.OrdinalIgnoreCase))
                     {
                         cfg.Language = Localization.ParseCode(val, cfg.Language);
+                    }
+                    else if (string.Equals(key, "Mode", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (string.Equals(val, "Lights", StringComparison.OrdinalIgnoreCase)) cfg.Mode = EffectMode.Lights;
+                        else if (string.Equals(val, "Both", StringComparison.OrdinalIgnoreCase)) cfg.Mode = EffectMode.Both;
+                        else cfg.Mode = EffectMode.Snow;
                     }
                     else if (string.Equals(key, "Style", StringComparison.OrdinalIgnoreCase))
                     {
@@ -174,6 +188,7 @@ namespace TaskbarSnow
                 string content =
                     "# TaskbarSnow Configuration\r\n" +
                     "Language=" + Localization.ToConfigCode(Language) + "\r\n" +
+                    "Mode=" + Mode.ToString() + "\r\n" +
                     "Style=" + Style.ToString() + "\r\n" +
                     "Placement=" + Placement.ToString() + "\r\n" +
                     "Intensity=" + Intensity.ToString() + "\r\n" +

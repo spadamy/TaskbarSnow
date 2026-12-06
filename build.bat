@@ -33,6 +33,7 @@ echo Building TaskbarSnow.exe ...
     src\Config.cs ^
     src\SnowEngine.cs ^
     src\FrostRenderer.cs ^
+    src\LightsEngine.cs ^
     src\TaskbarOverlay.cs ^
     src\SettingsWindow.cs ^
     src\TrayManager.cs ^

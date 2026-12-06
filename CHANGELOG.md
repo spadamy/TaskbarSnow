@@ -2,6 +2,15 @@
 
 All notable changes to **TaskbarSnow** are documented in this file.
 
+## [1.5.0] - 2026-12-06
+
+### Added
+- **Christmas Lights Mode (`01 / Tryb efektu`: `Snow` / `Lights` / `Both`)** ([LightsEngine.cs](src/LightsEngine.cs)):
+  - Festive draped dark-pine catenary cord along the top of the Windows taskbar with glowing multi-color hanging glass bulbs and sockets.
+  - Cozy breathing glow animation with periodic bright **star-flash sparkles** on random bulbs, plus subtle shimmer when brushing the cursor across the garland.
+  - Works standalone (`Lights`, ~`0.17 ms/frame`, `0` GC) or combined with falling snow, snowdrifts, and taskbar frost (`Both`).
+  - Fully localized across all 12 languages in both Settings window and System Tray menu.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added

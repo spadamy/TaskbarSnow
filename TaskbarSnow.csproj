@@ -20,6 +20,7 @@
     <Compile Include="src\Config.cs" />
     <Compile Include="src\SnowEngine.cs" />
     <Compile Include="src\FrostRenderer.cs" />
+    <Compile Include="src\LightsEngine.cs" />
     <Compile Include="src\TaskbarOverlay.cs" />
     <Compile Include="src\SettingsWindow.cs" />
     <Compile Include="src\TrayManager.cs" />

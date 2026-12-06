@@ -15,6 +15,7 @@ namespace TaskbarSnow
         private readonly IntPtr _hInstance;
         private readonly int _frostSeed;
         private readonly SnowEngine _engine;
+        private readonly LightsEngine _lights;
 
         // Snow overlay resources
         private IntPtr _overlayHwnd;
@@ -36,9 +37,12 @@ namespace TaskbarSnow
 
         private NativeMethods.RECT _lastTaskbarRect;
         private NativeMethods.RECT _lastOverlayRect;
+        private EffectMode _mode;
         private SnowPlacement _placement;
         private int _fallHeightPercent;
         private int _frostLevel;
+        private int _lightsTopY;
+        private int _snowLandingY;
         private int _bufferWidth;
         private int _bufferHeight;
         private bool _visible;
@@ -54,11 +58,13 @@ namespace TaskbarSnow
             _overlayClassName = overlayClassName;
             _hInstance = hInstance;
             _frostSeed = seed ^ 0x1A2B3C4D;
+            _mode = config.Mode;
             _placement = config.Placement;
             _fallHeightPercent = config.FallHeightPercent;
             _frostLevel = config.FrostLevel;
             _engine = new SnowEngine(seed);
             _engine.Configure(config);
+            _lights = new LightsEngine(seed);
 
             _overlayHwnd = CreateLayeredClickThroughWindow("TaskbarSnowOverlay");
             SyncBoundsAndBuffer(true);
@@ -84,9 +90,12 @@ namespace TaskbarSnow
 
         public void ApplyConfig(AppConfig config)
         {
-            bool geometryChanged = (_placement != config.Placement) || (_fallHeightPercent != config.FallHeightPercent);
+            bool geometryChanged = (_mode != config.Mode) ||
+                                   (_placement != config.Placement) ||
+                                   (_fallHeightPercent != config.FallHeightPercent);
             bool frostChanged = (_frostLevel != config.FrostLevel);
 
+            _mode = config.Mode;
             _placement = config.Placement;
             _fallHeightPercent = config.FallHeightPercent;
             _frostLevel = config.FrostLevel;
@@ -206,8 +215,25 @@ namespace TaskbarSnow
                 }
             }
 
-            _engine.Update(dt, mouseBreeze, cursorInside, localCursorX, localCursorY);
-            _engine.Render(_dibBits);
+            if (_mode == EffectMode.Snow)
+            {
+                _engine.Update(dt, mouseBreeze, cursorInside, localCursorX, localCursorY);
+                _engine.Render(_dibBits);
+            }
+            else if (_mode == EffectMode.Lights)
+            {
+                ClearFullDibBuffer(_dibBits, _bufferWidth, _bufferHeight);
+                _lights.Update(dt, mouseBreeze, cursorInside, localCursorX, localCursorY);
+                _lights.Render(_dibBits, _bufferWidth, _bufferHeight);
+            }
+            else // EffectMode.Both
+            {
+                int lightsBandBottom = Math.Min(_bufferHeight, _lightsTopY + Math.Max(36, _lastTaskbarRect.Height));
+                _engine.Update(dt, mouseBreeze, cursorInside, localCursorX, localCursorY);
+                _engine.Render(_dibBits, Math.Max(0, _lightsTopY - 16), lightsBandBottom);
+                _lights.Update(dt, mouseBreeze, cursorInside, localCursorX, localCursorY);
+                _lights.Render(_dibBits, _bufferWidth, _bufferHeight);
+            }
 
             NativeMethods.POINT ptDst = new NativeMethods.POINT(_lastOverlayRect.Left, _lastOverlayRect.Top);
             NativeMethods.SIZE size = new NativeMethods.SIZE(_bufferWidth, _bufferHeight);
@@ -273,7 +299,11 @@ namespace TaskbarSnow
                 return true;
 
             int refTaskbarHeight;
-            NativeMethods.RECT targetRect = ComputeOverlayRect(tbRect, monRect, hasMonitor, _placement, _fallHeightPercent, out refTaskbarHeight);
+            int snowLandingY;
+            int lightsTopY;
+            NativeMethods.RECT targetRect = ComputeOverlayRect(
+                tbRect, monRect, hasMonitor, _mode, _placement, _fallHeightPercent,
+                out refTaskbarHeight, out snowLandingY, out lightsTopY);
             int w = targetRect.Width;
             int h = targetRect.Height;
             if (w <= 4 || h <= 4)
@@ -281,17 +311,21 @@ namespace TaskbarSnow
 
             bool taskbarChanged = force || !tbRect.EqualsRect(_lastTaskbarRect);
             _lastTaskbarRect = tbRect;
-            bool rectChanged = force || !targetRect.EqualsRect(_lastOverlayRect);
+            bool rectChanged = force || !targetRect.EqualsRect(_lastOverlayRect) || snowLandingY != _snowLandingY || lightsTopY != _lightsTopY;
             _lastOverlayRect = targetRect;
+            _snowLandingY = snowLandingY;
+            _lightsTopY = lightsTopY;
 
             if (w != _bufferWidth || h != _bufferHeight || _dibBitmap == IntPtr.Zero)
             {
                 RecreateDibBuffer(w, h);
-                _engine.Resize(w, h, refTaskbarHeight);
+                _engine.Resize(w, h, refTaskbarHeight, snowLandingY);
+                _lights.Resize(w, h, lightsTopY, refTaskbarHeight);
             }
             else if (rectChanged)
             {
-                _engine.Resize(w, h, refTaskbarHeight);
+                _engine.Resize(w, h, refTaskbarHeight, snowLandingY);
+                _lights.Resize(w, h, lightsTopY, refTaskbarHeight);
             }
 
             if (rectChanged && _visible)
@@ -376,32 +410,67 @@ namespace TaskbarSnow
             }
         }
 
+        private static unsafe void ClearFullDibBuffer(IntPtr dibBitsPtr, int w, int h)
+        {
+            if (dibBitsPtr == IntPtr.Zero || w <= 0 || h <= 0) return;
+            uint* pixels = (uint*)dibBitsPtr;
+            int total = w * h;
+            ulong* p64 = (ulong*)pixels;
+            int c64 = total >> 1;
+            for (int i = 0; i < c64; i++)
+                p64[i] = 0UL;
+            if ((total & 1) != 0)
+                pixels[total - 1] = 0U;
+        }
+
         private static NativeMethods.RECT ComputeOverlayRect(
             NativeMethods.RECT tbRect,
             NativeMethods.RECT monRect,
             bool hasMonitor,
+            EffectMode mode,
             SnowPlacement placement,
             int fallHeightPercent,
-            out int refTaskbarHeight)
+            out int refTaskbarHeight,
+            out int snowLandingY,
+            out int lightsTopY)
         {
             bool isHorizontal = tbRect.Width >= tbRect.Height;
             if (!isHorizontal)
             {
                 refTaskbarHeight = Math.Max(36, Math.Min(tbRect.Width, 96));
+                snowLandingY = tbRect.Height - 1;
+                lightsTopY = 0;
                 return tbRect;
             }
 
             refTaskbarHeight = tbRect.Height;
+
+            // Lights-only mode: stays strictly on the taskbar itself (tiny ultra-fast buffer!)
+            if (mode == EffectMode.Lights)
+            {
+                snowLandingY = tbRect.Height - 1;
+                lightsTopY = 0;
+                return tbRect;
+            }
+
             bool isTopEdge = hasMonitor && (tbRect.Top <= monRect.Top + 4);
             if (isTopEdge)
+            {
+                snowLandingY = tbRect.Height - 1;
+                lightsTopY = 0;
                 return tbRect;
+            }
 
             int monH = hasMonitor ? Math.Max(200, monRect.Height) : 1080;
 
             if (placement == SnowPlacement.InTaskbar)
             {
                 if (fallHeightPercent <= 0)
+                {
+                    snowLandingY = tbRect.Height - 1;
+                    lightsTopY = 0;
                     return tbRect;
+                }
 
                 int desiredH = (int)Math.Round(monH * (fallHeightPercent / 100.0));
                 if (desiredH < tbRect.Height) desiredH = tbRect.Height;
@@ -413,9 +482,13 @@ namespace TaskbarSnow
                 ri.Top = ri.Bottom - desiredH;
                 if (hasMonitor && ri.Top < monRect.Top)
                     ri.Top = monRect.Top;
+
+                snowLandingY = ri.Height - 1;
+                lightsTopY = Math.Max(0, tbRect.Top - ri.Top);
                 return ri;
             }
 
+            // SnowPlacement.OnTaskbar
             int availableAbove = hasMonitor ? Math.Max(48, (tbRect.Top + 1) - monRect.Top) : 1000;
             int fallHeight;
             if (fallHeightPercent <= 0)
@@ -436,10 +509,24 @@ namespace TaskbarSnow
             NativeMethods.RECT r = new NativeMethods.RECT();
             r.Left = tbRect.Left;
             r.Right = tbRect.Right;
-            r.Bottom = tbRect.Top + 1;
-            r.Top = r.Bottom - fallHeight;
+            r.Top = (tbRect.Top + 1) - fallHeight;
             if (hasMonitor && r.Top < monRect.Top)
                 r.Top = monRect.Top;
+
+            if (mode == EffectMode.Both)
+            {
+                // Extend bottom onto taskbar so lights drape cleanly along taskbar's top edge
+                // while snow still lands right ON TOP of the taskbar at snowLandingY!
+                r.Bottom = tbRect.Bottom;
+                snowLandingY = Math.Max(8, (tbRect.Top + 1) - r.Top - 1);
+                lightsTopY = Math.Max(0, tbRect.Top - r.Top);
+            }
+            else
+            {
+                r.Bottom = tbRect.Top + 1;
+                snowLandingY = r.Height - 1;
+                lightsTopY = 0;
+            }
 
             return r;
         }

@@ -3,7 +3,7 @@
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#wymagania)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Zale%C5%BCno%C5%9Bci-Brak-brightgreen)](#dlaczego-tak-ma%C5%82o-obci%C4%85%C5%BCa-komputer)
-[![Size](https://img.shields.io/badge/Plik%20EXE-~110%20KB-informational)](#wydajno%C5%9B%C4%87-i-obci%C4%85%C5%BCenie)
+[![Size](https://img.shields.io/badge/Plik%20EXE-~118%20KB-informational)](#wydajno%C5%9B%C4%87-i-obci%C4%85%C5%BCenie)
 
 > 🌐 **Język:** [English (README.md)](README.md) | **Polski**
 
@@ -15,6 +15,7 @@
 
 ## Funkcje
 
+- **Tryb lampek świątecznych (`Śnieg` / `Lampki` / `Oba`)** — świąteczny łańcuszek z kolorowymi świecącymi lampkami zawieszony wzdłuż górnej krawędzi paska zadań, z łagodnym pulsowaniem, losowymi jaśniejszymi **błyskami gwiazdkowymi** oraz iskrzeniem przy muśnięciu kursorem (`~0,17 ms/klatkę`, `0` GC).
 - **Efekt zamrożenia paska zadań (0% CPU)** — proceduralny szron, drobny kryształowy pył i gałązki lodu wpełzające organicznie z rogów i krawędzi paska zadań (suwak `0% – 100%` co 1%). Generowany raz na statycznej warstwie — **0,00 ms/klatkę** w trakcie animacji!
 - **4 style śniegu** — przełączane na żywo: **Miękki** (puszyste wygładzone płatki), **Piksel** (ostre kwadratowe piksele i schodkowe zaspy retro), **Kryształ** (błyszczące gwiazdki) oraz **Pyłek** (drobny, szybki kurz śnieżny).
 - **Położenie: W pasku lub NA pasku** — wybierz, czy śnieg ma padać **wewnątrz paska zadań** (zaspy na dole paska), czy **spadać z góry NA pasek** (zaspy układające się na górnej krawędzi paska).
@@ -28,6 +29,12 @@
   - Opcjonalne automatyczne zejście do 20 FPS na baterii laptopa.
   - Automatyczne odtwarzanie po restarcie `explorer.exe`.
 - **Obsługa wielu monitorów i HiDPI** — główny (`Shell_TrayWnd`) i dodatkowe (`Shell_SecondaryTrayWnd`) paski zadań z obsługą Per-Monitor DPI V2.
+
+### Tryb lampek świątecznych i pełny zestaw zimowy
+
+Łańcuszek lampek z losowymi błyskami (sam tryb `Lampki` oraz połączenie `Oba` ze śniegiem i szronem):
+
+![Tryb lampek świątecznych w TaskbarSnow](assets/lights-preview.png)
 
 ### Efekt zamrożenia paska (szron)
 
@@ -51,8 +58,8 @@ Program rysuje **wyłącznie** wąski pasek o wymiarach paska zadań (np. `1920 
 
 | Parametr (1920 × 48 W pasku / 1920 × 96 NA pasku) | Zmierzony wynik |
 | --- | --- |
-| Rozmiar pliku `TaskbarSnow.exe` | **~110 KB** (pojedynczy plik z ikoną, surowym UI, szronem i 12 językami) |
-| Średni czas generowania klatki (`Soft` / `Pixel` / `100%` ekranu) | **0,11–0,18 ms** / **0,07 ms** / **0,11 ms** (sparse dirty-erase) |
+| Rozmiar pliku `TaskbarSnow.exe` | **~118 KB** (pojedynczy plik z ikoną, UI, śniegiem, lampkami, szronem i 12 językami) |
+| Średni czas generowania klatki (`Śnieg` / `Piksel` / `Lampki` / `100%`) | **0,11–0,18 ms** / **0,07 ms** / **0,17 ms** / **0,11 ms** |
 | Zużycie CPU przy 30 FPS (1 rdzeń / 8 rdzeni) | **~0,34–0,53% / ~0,04–0,07%** |
 | Cykle Garbage Collectora w trakcie animacji | **0** |
 | Alokacje pamięci na klatkę | **0 bajtów** |

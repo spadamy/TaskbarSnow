@@ -13,6 +13,9 @@ namespace TaskbarSnow
         public const int CmdOpenSettings = 1000;
         public const int CmdTogglePause = 1001;
         public const int CmdClearDrifts = 1002;
+        public const int CmdModeSnow = 1003;
+        public const int CmdModeLights = 1004;
+        public const int CmdModeBoth = 1007;
         public const int CmdPlaceIn = 1005;
         public const int CmdPlaceOn = 1006;
         public const int CmdStyleSoft = 1010;
@@ -68,6 +71,7 @@ namespace TaskbarSnow
             IntPtr hMenu = NativeMethods.CreatePopupMenu();
             if (hMenu == IntPtr.Zero) return;
 
+            IntPtr hModeMenu = NativeMethods.CreatePopupMenu();
             IntPtr hPlaceMenu = NativeMethods.CreatePopupMenu();
             IntPtr hStyleMenu = NativeMethods.CreatePopupMenu();
             IntPtr hLangMenu = NativeMethods.CreatePopupMenu();
@@ -75,6 +79,10 @@ namespace TaskbarSnow
 
             try
             {
+                AppendItem(hModeMenu, CmdModeSnow, tr.ModeSnow, config.Mode == EffectMode.Snow);
+                AppendItem(hModeMenu, CmdModeLights, tr.ModeLights, config.Mode == EffectMode.Lights);
+                AppendItem(hModeMenu, CmdModeBoth, tr.ModeBoth, config.Mode == EffectMode.Both);
+
                 AppendItem(hPlaceMenu, CmdPlaceIn, tr.PlaceIn, config.Placement == SnowPlacement.InTaskbar);
                 AppendItem(hPlaceMenu, CmdPlaceOn, tr.PlaceOn, config.Placement == SnowPlacement.OnTaskbar);
 
@@ -97,6 +105,7 @@ namespace TaskbarSnow
                 AppendItem(hMenu, CmdClearDrifts, tr.BtnClear, false);
                 NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, null);
 
+                NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hModeMenu.ToInt64(), tr.TrayMode);
                 NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hPlaceMenu.ToInt64(), tr.TrayPlacement);
                 NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hStyleMenu.ToInt64(), tr.TrayStyle);
                 NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_POPUP, (UIntPtr)(ulong)hLangMenu.ToInt64(), tr.TrayLanguage);

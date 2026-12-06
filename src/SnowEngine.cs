@@ -43,6 +43,7 @@ namespace TaskbarSnow
 
         private int _width;
         private int _height;
+        private int _landingY;          // Y coordinate where snow lands & drifts sit (<= _height - 1)
         private int _refTaskbarHeight = 48;
 
         private float[] _driftHeight = new float[0];
@@ -98,6 +99,11 @@ namespace TaskbarSnow
 
         public void Resize(int width, int height, int referenceTaskbarHeight)
         {
+            Resize(width, height, referenceTaskbarHeight, height - 1);
+        }
+
+        public void Resize(int width, int height, int referenceTaskbarHeight, int landingY)
+        {
             if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
                 return;
 
@@ -109,10 +115,11 @@ namespace TaskbarSnow
 
             _width = width;
             _height = height;
+            _landingY = Math.Max(8, Math.Min(landingY, height - 1));
             _refTaskbarHeight = Math.Max(20, referenceTaskbarHeight);
             _forceFullClear = true;
             _prevRectCount = 0;
-            _prevDriftTopY = height;
+            _prevDriftTopY = _landingY + 1;
 
             _driftHeight = new float[width];
             _driftCap = new float[width];
@@ -185,7 +192,7 @@ namespace TaskbarSnow
             float maxPx = _refTaskbarHeight * maxFraction;
             float target = minPx + (maxPx - minPx) * t;
 
-            float hardCap = _height * 0.44f;
+            float hardCap = (_landingY + 1) * 0.44f;
             if (target > hardCap) target = hardCap;
             return target;
         }
@@ -301,7 +308,7 @@ namespace TaskbarSnow
 
             f.X = (float)(_rng.NextDouble() * _width);
             f.Y = randomY
-                ? (float)(_rng.NextDouble() * _height)
+                ? (float)(_rng.NextDouble() * (_landingY + 1))
                 : -f.Radius - (float)(_rng.NextDouble() * 6.0);
 
             f.Vx = ((float)_rng.NextDouble() - 0.5f) * 4.0f;
@@ -350,8 +357,8 @@ namespace TaskbarSnow
                         int cx = (int)cursorX;
                         if (cx >= 0 && cx < _width && _driftThickness > 0)
                         {
-                            float driftTop = (_height - 1) - _driftHeight[cx];
-                            if (cursorY >= driftTop - 7f)
+                            float driftTop = _landingY - _driftHeight[cx];
+                            if (cursorY >= driftTop - 7f && cursorY <= _landingY + 4f)
                                 SweepDrift(cx, Math.Min(1.0f, (float)Math.Sqrt(distSq) * 0.04f));
                         }
                     }
@@ -367,7 +374,7 @@ namespace TaskbarSnow
 
             float breezeRadius = Math.Max(34f, _refTaskbarHeight * 0.90f);
             float breezeRadiusSq = breezeRadius * breezeRadius;
-            float bottomLimit = _height - 1.0f;
+            float bottomLimit = (float)_landingY;
 
             for (int i = 0; i < _activeFlakes; i++)
             {
@@ -514,6 +521,11 @@ namespace TaskbarSnow
 
         public unsafe void Render(IntPtr dibBitsPtr)
         {
+            Render(dibBitsPtr, -1, -1);
+        }
+
+        public unsafe void Render(IntPtr dibBitsPtr, int extraClearBandTop, int extraClearBandBottom)
+        {
             if (dibBitsPtr == IntPtr.Zero || _width <= 0 || _height <= 0)
                 return;
 
@@ -533,7 +545,6 @@ namespace TaskbarSnow
             }
             else
             {
-                // Ultra-fast sparse erase for tall fall zones (clears only previous flake rects + drift strip!)
                 int w = _width;
                 for (int i = 0; i < _prevRectCount; i++)
                 {
@@ -546,21 +557,21 @@ namespace TaskbarSnow
                     }
                 }
 
-                if (_prevDriftTopY < _height)
+                int driftEndY = _landingY + 1;
+                if (_prevDriftTopY < driftEndY)
+                    ClearBand(pixels, w, _prevDriftTopY, driftEndY);
+
+                if (extraClearBandTop >= 0 && extraClearBandBottom > extraClearBandTop)
                 {
-                    int startPx = _prevDriftTopY * w;
-                    int clearCount = (_height - _prevDriftTopY) * w;
-                    ulong* p64 = (ulong*)(pixels + startPx);
-                    int c64 = clearCount >> 1;
-                    for (int i = 0; i < c64; i++)
-                        p64[i] = 0UL;
-                    if ((clearCount & 1) != 0)
-                        pixels[startPx + clearCount - 1] = 0U;
+                    int bt = Math.Max(0, extraClearBandTop);
+                    int bb = Math.Min(_height, extraClearBandBottom);
+                    if (bb > bt)
+                        ClearBand(pixels, w, bt, bb);
                 }
             }
 
             _prevRectCount = 0;
-            _prevDriftTopY = _height;
+            _prevDriftTopY = _landingY + 1;
 
             if (_driftThickness > 0)
             {
@@ -584,6 +595,19 @@ namespace TaskbarSnow
             }
         }
 
+        private static unsafe void ClearBand(uint* pixels, int w, int yStart, int yEndExclusive)
+        {
+            int startPx = yStart * w;
+            int clearCount = (yEndExclusive - yStart) * w;
+            if (clearCount <= 0) return;
+            ulong* p64 = (ulong*)(pixels + startPx);
+            int c64 = clearCount >> 1;
+            for (int i = 0; i < c64; i++)
+                p64[i] = 0UL;
+            if ((clearCount & 1) != 0)
+                pixels[startPx + clearCount - 1] = 0U;
+        }
+
         private void RecordDirtyRect(int x0, int y0, int x1, int y1)
         {
             if (_height <= 140) return;
@@ -604,8 +628,8 @@ namespace TaskbarSnow
         private unsafe void RenderSmoothDrifts(uint* pixels)
         {
             int w = _width;
-            int h = _height;
-            int bottomY = h - 1;
+            int h = _landingY + 1;
+            int bottomY = _landingY;
             int minTop = h;
 
             for (int x = 0; x < w; x++)
@@ -684,7 +708,7 @@ namespace TaskbarSnow
         private unsafe void RenderPixelDrifts(uint* pixels)
         {
             int w = _width;
-            int h = _height;
+            int h = _landingY + 1;
             const int cell = 2;
             int minTop = h;
 
