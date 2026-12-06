@@ -742,11 +742,11 @@ namespace TaskbarSnow
                     int distFromTop = y - yStart;
                     uint col;
                     if (distFromTop < cell)
-                        col = 0xFAFFFFFFU;
+                        col = 0xFAFAFAFAU; // Crisp pure snow highlight (premultiplied: R,G,B <= A=250)
                     else if (distFromTop < cell * 3)
-                        col = 0xF0DCEBFAU;
+                        col = 0xF0D2E2F0U; // Soft icy retro midtone (premultiplied: R,G,B <= A=240)
                     else
-                        col = 0xE8B8D0E8U;
+                        col = 0xE8B4CAE0U; // Cool shadow base (premultiplied: R,G,B <= A=232)
 
                     int row = y * w;
                     for (int x = bx; x < xEnd; x++)
